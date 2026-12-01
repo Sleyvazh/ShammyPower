@@ -99,7 +99,7 @@ function UI.BuildSettings(parent, y)
     addLabel(text, y - 4)
     local control = { buttons = {} }
     for i, value in ipairs(values) do
-      local b = Themes.NewButton(parent, L(prefix .. value), 70, 20)
+      local b = Themes.NewButton(parent, L(prefix .. tostring(value)), 70, 20)
       b:SetPoint("TOPLEFT", parent, "TOPLEFT", CONTROL_X + (i - 1) * 72, y)
       b.value = value
       b:SetScript("OnClick", function() Themes.Set(key, value) end)
@@ -116,6 +116,7 @@ function UI.BuildSettings(parent, y)
   end
   segments("border", L("OPT_BORDER"), "BORDER_", { "carree", "rognee", "ronde" })
   segments("timer", L("OPT_TIMER"), "TIMER_", { "icone", "barre", "masquee" })
+  segments("locked", L("OPT_LOCK"), "LOCK_", { false, true })
 
   settings.bottom = y
   function settings.Refresh()
@@ -130,6 +131,7 @@ function UI.BuildSettings(parent, y)
     settings.controls.alphaOOC.Refresh()
     settings.controls.border.Refresh()
     settings.controls.timer.Refresh()
+    settings.controls.locked.Refresh()
   end
   Themes.OnChange(settings.Refresh)
   settings.Refresh()

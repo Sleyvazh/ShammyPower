@@ -7,6 +7,7 @@ ns.DEFAULTS = {
   alphaOOC = 1,
   border = "carree",
   timer = "icone",
+  locked = false,
 }
 
 ns.isShaman = select(2, UnitClass("player")) == "SHAMAN"

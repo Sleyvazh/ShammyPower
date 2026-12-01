@@ -140,25 +140,33 @@ local function build()
   else
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, -180)
   end
-  -- Déplacement : Maj + glisser, hors combat (le bandeau porte un bouton sécurisé).
-  frame:SetScript("OnMouseDown", function(self)
-    if IsShiftKeyDown() and not InCombatLockdown() then
-      self.moving = true
-      self:StartMoving()
-    end
-  end)
-  frame:SetScript("OnMouseUp", function(self)
-    if not self.moving then return end
-    self.moving = false
-    self:StopMovingOrSizing()
-    local point, _, _, x, y = self:GetPoint(1)
+  -- Déplacement : glisser n'importe où sur le bandeau, hors combat (il porte un bouton sécurisé),
+  -- sauf s'il est verrouillé dans les réglages.
+  B.moving = false
+  local function startMove()
+    if ns.db.locked or InCombatLockdown() then return end
+    B.moving = true
+    frame:StartMoving()
+  end
+  local function stopMove()
+    if not B.moving then return end
+    B.moving = false
+    frame:StopMovingOrSizing()
+    local point, _, _, x, y = frame:GetPoint(1)
     ns.db.bandeau = { point = point, x = x, y = y }
-  end)
+  end
+  function B.Draggable(widget)
+    widget:RegisterForDrag("LeftButton")
+    widget:SetScript("OnDragStart", startMove)
+    widget:SetScript("OnDragStop", stopMove)
+  end
+  B.Draggable(frame)
 
   B.tabs, B.icons = {}, {}
   for _, set in ipairs(Data.SETS) do
     local tab = Themes.NewButton(frame, L("SET_" .. set), 56, 16)
     tab:SetScript("OnClick", function() B.SetSet(set) end)
+    B.Draggable(tab)
     B.tabs[set] = tab
   end
   for _, element in ipairs(Data.DISPLAY) do
@@ -170,6 +178,7 @@ local function build()
     icon.bar:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -1)
     icon.bar:Hide()
     ns.UI.SpellTooltip(icon)
+    B.Draggable(icon)
     B.icons[element] = icon
   end
   B.status = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -180,6 +189,7 @@ local function build()
   apply.bg:SetAllPoints(apply)
   apply.label = apply:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   apply.label:SetPoint("CENTER", apply, "CENTER", 0, 0)
+  B.Draggable(apply)
 
   Themes.Register(frame)
   ns.OutOfCombat("bandeau", layout)

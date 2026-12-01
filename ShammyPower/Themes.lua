@@ -80,6 +80,8 @@ function Themes.Set(key, value)
   elseif key == "alphaOOC" then
     if type(value) ~= "number" then return end
     value = clamp(math.floor(value * 20 + 0.5) / 20, 0.2, 1)
+  elseif key == "locked" then
+    value = value and true or false
   elseif key == "accent" then
     if type(value) ~= "string" or not value:match("^%x%x%x%x%x%x$") then return end
     value = value:lower()

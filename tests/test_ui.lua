@@ -94,6 +94,62 @@ test("bandeau_timer_ignores_secret_values", function()
   eq(ns.UI.Bandeau.TimeLeft("air"), nil)
 end)
 
+test("bandeau_drag_moves_and_saves", function()
+  local ns = setup()
+  local B = ns.UI.Bandeau
+  eq(ns.db.locked, false, "deplacable par defaut")
+  ok(B.frame:GetScript("OnDragStart"), "le fond se glisse")
+  B.frame:GetScript("OnDragStart")(B.frame)
+  eq(B.moving, true)
+  B.frame:ClearAllPoints()
+  B.frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 120, -300)
+  B.frame:GetScript("OnDragStop")(B.frame)
+  eq(B.moving, false)
+  eq(ns.db.bandeau.point, "TOPLEFT")
+  eq(ns.db.bandeau.x, 120)
+  eq(ns.db.bandeau.y, -300)
+end)
+
+test("bandeau_drag_from_icons_tabs_and_apply", function()
+  local ns = setup()
+  local B = ns.UI.Bandeau
+  for _, widget in ipairs({ B.icons.earth, B.icons.air, B.tabs.elements, ns.Apply.button }) do
+    ok(widget:GetScript("OnDragStart"), "glisser depuis un element du bandeau")
+    widget:GetScript("OnDragStart")(widget)
+    eq(B.moving, true)
+    widget:GetScript("OnDragStop")(widget)
+    eq(B.moving, false)
+  end
+end)
+
+test("bandeau_locked_does_not_move", function()
+  local ns = setup()
+  ns.Themes.Set("locked", true)
+  local B = ns.UI.Bandeau
+  B.frame:GetScript("OnDragStart")(B.frame)
+  eq(B.moving, false)
+end)
+
+test("bandeau_does_not_move_in_combat", function()
+  local ns = setup()
+  stub.combat = true
+  local B = ns.UI.Bandeau
+  B.icons.earth:GetScript("OnDragStart")(B.icons.earth)
+  eq(B.moving, false)
+  eq(#stub.protectedCalls, 0)
+end)
+
+test("lock_setting_in_options", function()
+  local ns = setup()
+  stub.slash("/shammy options")
+  local seg = ns.UI.Options.settings.controls.locked
+  ok(seg, "reglage de verrou present")
+  seg.buttons[2]:GetScript("OnClick")(seg.buttons[2])
+  eq(ns.db.locked, true)
+  seg.buttons[1]:GetScript("OnClick")(seg.buttons[1])
+  eq(ns.db.locked, false)
+end)
+
 test("duplicate_cell_warned", function()
   local ns = setup()
   local m = ns.UI.Panneau.Model()
