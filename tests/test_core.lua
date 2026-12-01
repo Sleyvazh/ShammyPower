@@ -94,7 +94,7 @@ test("probe_records", function()
   eq(s.known[134][2].id, 8071)
   eq(s.totems[2].duration, 300)
   eq(s.api.GetMultiCastTotemSpells, true)
-  eq(s.api.SetMultiCastSpell, false)
+  eq(s.api.SetMultiCastSpell, true)
   eq(s.interface, 16001)
 end)
 

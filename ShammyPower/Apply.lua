@@ -1,4 +1,4 @@
-local _, ns = ...
+local ADDON, ns = ...
 
 -- Écrit la consigne dans les ensembles de totems du jeu.
 -- Méthode vérifiée en jeu (sonde, build 71139) : un bouton sécurisé « multispell » cliqué hors combat.
@@ -118,3 +118,27 @@ if ns.isShaman then
   end)
   ns.On("PLAYER_REGEN_ENABLED", refresh)
 end
+
+-- Essai « un seul clic » (/shammy essai) : écrit tous les emplacements d'un coup, sans bouton sécurisé.
+-- Le résultat est noté dans ShammyPowerDB.essai pour savoir si le client l'accepte.
+local blocked = false
+local function onBlocked(addon)
+  if addon == ADDON then blocked = true end
+end
+ns.On("ADDON_ACTION_FORBIDDEN", onBlocked)
+ns.On("ADDON_ACTION_BLOCKED", onBlocked)
+
+ns.Slash("essai", function()
+  if not ns.isShaman then return end
+  if InCombatLockdown() then return ns.Print(ns.L("PROBE_COMBAT")) end
+  if type(SetMultiCastSpell) ~= "function" then return ns.Print(ns.L("TRIAL_NO_API")) end
+  local list = pending(Apply.set)
+  if #list == 0 then return ns.Print(ns.L("TRIAL_NOTHING")) end
+  blocked = false
+  for _, p in ipairs(list) do pcall(SetMultiCastSpell, p.slot, p.spell) end
+  C_Timer.After(0.5, function()
+    local remaining = Apply.Remaining(Apply.set)
+    ns.db.essai = { at = time(), tried = #list, remaining = remaining, blocked = blocked }
+    ns.Print(ns.L(remaining == 0 and not blocked and "TRIAL_OK" or "TRIAL_KO", #list - remaining, #list))
+  end)
+end)

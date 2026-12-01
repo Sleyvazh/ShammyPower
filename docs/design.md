@@ -46,3 +46,15 @@ Dans un groupe ou un raid, chaque chaman pose des totems différents des autres,
 - Format des messages d'addon, versions, limitation de débit.
 - Ordre de priorité exact des totems par élément, et liste des totems de la ligne de couverture (à valider en jeu selon ce qui touche le raid).
 - Tests hors jeu en Lua 5.1 (lupa) sur un faux client, puis vérification en jeu par Flo.
+
+## Décisions du 02/12/2026 (Flo) — elles remplacent ce qui précède quand elles le contredisent
+- **Sonde en jeu faite** (chaman 60, build 71139, fichier `docs/sonde-71139.lua` du dépôt) : emplacements 133-144 confirmés, écriture par bouton sécurisé `multispell` confirmée (Force de la terre → Peau de pierre), 20 totems relevés (ids et icônes). Pas de Totem Nova de feu ni de Vague de mana dans la liste de ce chaman.
+- **Thèmes** : « Jeu (natif) » par défaut (textures du client), « Élémentaire », « EllesmereUI » (carte cachée si EllesmereUI n'est pas installé). **Épuré retiré.**
+- **Écran d'accueil** au premier lancement : choix du thème + réglages (accent, taille des icônes, opacité, bordure, durée restante).
+- **Panneau** : fenêtre façon jeu, grille d'icônes (une ligne par chaman, une colonne par élément), nom du totem sous l'icône, doublons en rouge sur les cases, **menu des totems sous l'icône cliquée** (pas de molette), « déjà pris » dans le menu, totems de buff posés avec le nom de qui les pose (« personne » sinon). Boutons « Corriger les doublons » et « Envoyer aux chamans ».
+- **Portée** : Fontaine de mana, Guérisseur et Peau de pierre comptés par groupe ; Force de la terre, Grâce aérienne, Furie-des-vents, Langue de feu et les trois résistances sur tout le raid.
+- **Consigne** : une par ensemble ; effacée quand le chaman quitte le groupe ou le raid.
+- **Appliquer** : un emplacement par clic avec réarmement (méthode vérifiée) ; essai « tout d'un coup » par `/shammy essai`, à faire tester en jeu avant de l'adopter.
+- **Langue** : français sur client frFR, anglais sinon ; noms des totems fournis par le jeu.
+- **Méthode de travail** : poser les questions à Flo au lieu de trancher ; maquette avant chaque changement d'interface.
+- Encore à soumettre à Flo : réglages dans une fenêtre propre (`/shammy options`) plutôt que dans les options du jeu ; bordure et durée restante en boutons à trois choix plutôt qu'en listes déroulantes.

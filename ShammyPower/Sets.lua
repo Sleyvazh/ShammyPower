@@ -5,16 +5,28 @@ local Sets = {}
 ns.Sets = Sets
 local Data = ns.Data
 
+local function secret(v) return issecretvalue ~= nil and issecretvalue(v) end
+
+local lastSlot = {}      -- dernier id lu par emplacement
+local lastSpells = {}    -- dernière liste lue par élément
+
 function Sets.Read()
   local out = {}
   for _, set in ipairs(Data.SETS) do
     local row = {}
     for _, element in ipairs(Data.ELEMENTS) do
+      local slot = Data.Slot(set, element)
       local id = 0
       if GetActionInfo then
-        local good, kind, spell = pcall(GetActionInfo, Data.Slot(set, element))
-        if good and kind == "spell" and type(spell) == "number" then id = spell end
+        local good, kind, spell = pcall(GetActionInfo, slot)
+        if good and (secret(kind) or secret(spell)) then
+          -- Donnée cachée par le jeu (combat) : on garde ce qu'on savait.
+          id = lastSlot[slot] or 0
+        elseif good and kind == "spell" and type(spell) == "number" then
+          id = spell
+        end
       end
+      lastSlot[slot] = id
       row[element] = id
     end
     out[set] = row
@@ -22,10 +34,12 @@ function Sets.Read()
   return out
 end
 
+-- Renvoie la liste des nombres, ou nil si le jeu cache une valeur.
 local function numbers(...)
   local list = {}
   for i = 1, select("#", ...) do
     local v = select(i, ...)
+    if secret(v) then return nil end
     if type(v) == "number" then list[#list + 1] = v end
   end
   return list
@@ -36,9 +50,14 @@ local function elementSpells(element)
   if not GetMultiCastTotemSpells then return {} end
   local index = Data.ELEMENT_INDEX[element]
   local good, list = pcall(function() return numbers(GetMultiCastTotemSpells(132 + index)) end)
-  if good and #list > 0 then return list end
-  good, list = pcall(function() return numbers(GetMultiCastTotemSpells(index)) end)
-  return good and list or {}
+  if good and list == nil then return lastSpells[element] or {} end
+  if not (good and #list > 0) then
+    good, list = pcall(function() return numbers(GetMultiCastTotemSpells(index)) end)
+    if good and list == nil then return lastSpells[element] or {} end
+    if not good then list = {} end
+  end
+  lastSpells[element] = list
+  return list
 end
 
 -- { fire = { famille = true }, earth = …, water = …, air = … }

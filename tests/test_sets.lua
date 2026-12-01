@@ -107,6 +107,21 @@ test("missing_api_gives_empty", function()
   eq(#ns.Sets.KnownList(), 0)
 end)
 
+test("secret_values_keep_last_known", function()
+  -- En combat, Forever peut rendre des valeurs « secretes » : toute comparaison dessus est une erreur.
+  stub.actions[134] = { "spell", 10442 }
+  stub.learn({ earth = { 10442 } })
+  local ns = stub.load()
+  eq(ns.Sets.Read().elements.earth, 10442)
+  local secret = setmetatable({}, { __eq = function() error("comparaison d'une valeur secrete") end })
+  issecretvalue = function(v) return v == nil and false or rawequal(v, secret) end
+  GetActionInfo = function() return secret, secret end
+  GetMultiCastTotemSpells = function() return secret, secret end
+  eq(ns.Sets.Read().elements.earth, 10442, "derniere valeur connue")
+  eq(ns.Sets.Known().earth.strength_of_earth, true)
+  eq(ns.Sets.BestRank("strength_of_earth"), 10442)
+end)
+
 test("change_fires", function()
   local ns = stub.load()
   local n = 0

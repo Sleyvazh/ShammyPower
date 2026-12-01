@@ -50,8 +50,10 @@ function ns.Slash(sub, fn) subcommands[sub] = fn end
 SLASH_SHAMMY1 = "/shammy"
 SlashCmdList.SHAMMY = function(msg)
   local sub, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
-  local fn = subcommands[sub:lower()]
+  sub = sub:lower()
+  local fn = subcommands[sub]
   if fn then return fn(rest) end
+  if sub == "" or sub == "aide" or sub == "help" then return ns.Print(ns.L("HELP")) end
   ns.Print(ns.L("HELP"))
 end
 

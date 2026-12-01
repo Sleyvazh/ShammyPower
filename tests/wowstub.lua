@@ -226,6 +226,15 @@ function stub.learn(custom)
     stub.known[132 + i] = ids
   end
 end
+function SetMultiCastSpell(slot, id)
+  if stub.directBlocked then
+    stub.fire("ADDON_ACTION_FORBIDDEN", "ShammyPower", "SetMultiCastSpell()")
+    return
+  end
+  if stub.combat then table.insert(stub.protectedCalls, "SetMultiCastSpell") return end
+  stub.actions[slot] = { "spell", id }
+  stub.fire("UPDATE_MULTI_CAST_ACTIONBAR")
+end
 function GetTotemInfo(i)
   local t = stub.totems[i]
   if t then return true, t.name, t.start, t.duration, t.icon end
