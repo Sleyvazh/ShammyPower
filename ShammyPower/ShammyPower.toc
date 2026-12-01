@@ -1,0 +1,22 @@
+## Interface: 16001
+## Title: Shammy Power
+## Notes: Shaman totem coordination for WoW Forever: who drops what, duplicates and coverage.
+## Notes-frFR: Répartition des totems entre chamans pour WoW Forever : qui pose quoi, doublons et couverture.
+## Author: Sleyvazh
+## Version: 0.0.1-sonde
+## OptionalDeps: EllesmereUI
+## SavedVariables: ShammyPowerDB
+## SavedVariablesPerCharacter: ShammyPowerCharDB
+
+Locale.lua
+Core.lua
+Data.lua
+Sets.lua
+Coverage.lua
+Comm.lua
+Apply.lua
+Themes.lua
+UI\Bandeau.lua
+UI\Panneau.lua
+UI\Options.lua
+Probe.lua

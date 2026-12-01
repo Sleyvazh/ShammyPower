@@ -1,0 +1,227 @@
+-- Faux client WoW pour les tests hors jeu de Shammy Power.
+stub = {
+  combat = false, class = "SHAMAN", name = "Thrall", locale = "frFR",
+  actions = {}, known = {}, totems = {}, spells = {}, roster = {},
+  sent = {}, sendResult = 0, protectedCalls = {}, frames = {}, timers = {},
+  leader = false, assistant = false, inRaid = false, inGroup = false,
+}
+
+function eq(a, b, msg)
+  if a ~= b then
+    error((msg or "eq") .. " : attendu " .. tostring(b) .. ", obtenu " .. tostring(a), 2)
+  end
+end
+function ok(v, msg) if not v then error(msg or "attendu vrai", 2) end end
+
+-- Cadres ---------------------------------------------------------------
+local Frame = {}
+Frame.__index = function(t, k)
+  local m = Frame[k]
+  if m ~= nil then return m end
+  if type(k) == "string" and k:match("^%u") then
+    local f = function() end
+    return f
+  end
+end
+local PROTECTED = { SetAttribute = true, Show = true, Hide = true, SetPoint = true, ClearAllPoints = true }
+local function guard(self, method)
+  if self.secure and stub.combat and PROTECTED[method] then
+    table.insert(stub.protectedCalls, (self.name or "?") .. ":" .. method)
+    return true
+  end
+end
+function Frame:RegisterEvent(e) self.events[e] = true end
+function Frame:UnregisterEvent(e) self.events[e] = nil end
+function Frame:SetScript(n, f) self.scripts[n] = f end
+function Frame:GetScript(n) return self.scripts[n] end
+function Frame:HookScript(n, f)
+  local old = self.scripts[n]
+  self.scripts[n] = function(...) if old then old(...) end; f(...) end
+end
+function Frame:Show() if guard(self, "Show") then return end; self.shown = true end
+function Frame:Hide() if guard(self, "Hide") then return end; self.shown = false end
+function Frame:SetShown(v) if v then self:Show() else self:Hide() end end
+function Frame:IsShown() return self.shown end
+function Frame:IsVisible() return self.shown end
+function Frame:SetAlpha(a) self.alpha = a end
+function Frame:GetAlpha() return self.alpha end
+function Frame:SetPoint(...) if guard(self, "SetPoint") then return end; self.points[#self.points + 1] = { ... } end
+function Frame:ClearAllPoints() if guard(self, "ClearAllPoints") then return end; self.points = {} end
+function Frame:GetPoint(i) local p = self.points[i or 1]; if p then return unpack(p) end end
+function Frame:GetNumPoints() return #self.points end
+function Frame:SetSize(w, h) self.width, self.height = w, h end
+function Frame:SetWidth(w) self.width = w end
+function Frame:SetHeight(h) self.height = h end
+function Frame:GetWidth() return self.width or 0 end
+function Frame:GetHeight() return self.height or 0 end
+function Frame:GetSize() return self.width or 0, self.height or 0 end
+function Frame:SetAttribute(k, v) if guard(self, "SetAttribute") then return end; self.attributes[k] = v end
+function Frame:GetAttribute(k) return self.attributes[k] end
+function Frame:SetText(t) self.text = t end
+function Frame:GetText() return self.text end
+function Frame:GetName() return self.name end
+function Frame:GetParent() return self.parent end
+function Frame:GetObjectType() return self.objectType end
+function Frame:SetTexture(t) self.texture = t end
+function Frame:GetTexture() return self.texture end
+function Frame:SetDesaturated(v) self.desaturated = v and true or false end
+function Frame:IsDesaturated() return self.desaturated end
+function Frame:EnableMouse(v) self.mouse = v and true or false end
+function Frame:IsMouseEnabled() return self.mouse end
+local function child(kind)
+  return function(self, name) return CreateFrame(kind, name, self) end
+end
+Frame.CreateTexture = child("Texture")
+Frame.CreateFontString = child("FontString")
+
+function CreateFrame(kind, name, parent, template)
+  local f = setmetatable({
+    objectType = kind, name = name, parent = parent, template = template,
+    events = {}, scripts = {}, points = {}, attributes = {}, shown = true, alpha = 1,
+    secure = template ~= nil and tostring(template):find("Secure") ~= nil,
+  }, Frame)
+  stub.frames[#stub.frames + 1] = f
+  if name then _G[name] = f end
+  return f
+end
+UIParent = CreateFrame("Frame", "UIParent")
+
+function hooksecurefunc(tbl, name, fn)
+  if type(tbl) == "string" then tbl, name, fn = _G, tbl, name end
+  local old = tbl[name]
+  tbl[name] = function(...) local r = { old(...) }; fn(...); return unpack(r) end
+end
+
+-- Pilotage ---------------------------------------------------------------
+function stub.fire(event, ...)
+  local list = {}
+  for _, f in ipairs(stub.frames) do list[#list + 1] = f end
+  for _, f in ipairs(list) do
+    if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
+  end
+end
+function stub.tick()
+  local list = stub.timers
+  stub.timers = {}
+  for _, t in ipairs(list) do
+    if not t.cancelled then
+      t.fn()
+      if t.ticker then stub.timers[#stub.timers + 1] = t end
+    end
+  end
+end
+function stub.click(button, mouse)
+  local a = button.attributes
+  if button.scripts.PreClick then button.scripts.PreClick(button, mouse or "LeftButton") end
+  local function run(b)
+    local at = b.attributes
+    if at.type == "multispell" then
+      if stub.combat then
+        table.insert(stub.protectedCalls, "SetMultiCastSpell")
+      elseif at.action and at.spell then
+        stub.actions[at.action] = { "spell", at.spell }
+        stub.fire("UPDATE_MULTI_CAST_ACTIONBAR")
+      end
+    elseif at.type == "macro" and at.macrotext then
+      for line in at.macrotext:gmatch("[^\n]+") do
+        local target = line:match("^/click%s+(%S+)")
+        if target and _G[target] then run(_G[target]) end
+      end
+    end
+  end
+  run(button)
+  if button.scripts.PostClick then button.scripts.PostClick(button, mouse or "LeftButton") end
+end
+function stub.slash(text)
+  local cmd, rest = text:match("^(%S+)%s*(.*)$")
+  for key, fn in pairs(SlashCmdList) do
+    local i = 1
+    while _G["SLASH_" .. key .. i] do
+      if _G["SLASH_" .. key .. i] == cmd then return fn(rest) end
+      i = i + 1
+    end
+  end
+  error("commande inconnue : " .. cmd)
+end
+function stub.messages() return DEFAULT_CHAT_FRAME.messages end
+
+-- Charge l'addon comme le jeu : fichiers du .toc dans l'ordre, puis ADDON_LOADED et PLAYER_LOGIN.
+function stub.load(opts)
+  opts = opts or {}
+  local ns = {}
+  local toc = assert(io.open(ADDON_DIR .. "/ShammyPower.toc"), "ShammyPower.toc introuvable")
+  for line in toc:lines() do
+    line = line:gsub("\r", ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if line ~= "" and not line:match("^#") then
+      local path = ADDON_DIR .. "/" .. line:gsub("\\", "/")
+      local fh = assert(io.open(path), "fichier du .toc introuvable : " .. line)
+      local src = fh:read("*a")
+      fh:close()
+      local chunk = assert(loadstring(src, "@" .. line))
+      chunk("ShammyPower", ns)
+    end
+  end
+  toc:close()
+  stub.fire("ADDON_LOADED", "ShammyPower")
+  if not opts.nologin then
+    stub.fire("PLAYER_LOGIN")
+    stub.fire("PLAYER_ENTERING_WORLD")
+  end
+  return ns
+end
+
+-- API du jeu ---------------------------------------------------------------
+SlashCmdList = {}
+DEFAULT_CHAT_FRAME = { messages = {} }
+function DEFAULT_CHAT_FRAME:AddMessage(m) table.insert(self.messages, m) end
+function GetLocale() return stub.locale end
+function InCombatLockdown() return stub.combat end
+function UnitClass() return stub.class, stub.class end
+function UnitName(unit) return stub.name end
+function UnitLevel() return 60 end
+function GetBuildInfo() return "1.60.1", "70707", "Nov 4 2026", 16001 end
+function GetTime() return stub.now or 0 end
+time = function() return stub.now or 1000 end
+function GetActionInfo(slot)
+  local a = stub.actions[slot]
+  if a then return a[1], a[2], "spell" end
+end
+function GetMultiCastTotemSpells(slot)
+  return unpack(stub.known[slot] or {})
+end
+function GetTotemInfo(i)
+  local t = stub.totems[i]
+  if t then return true, t.name, t.start, t.duration, t.icon end
+  return false, "", 0, 0, nil
+end
+C_Spell = {
+  GetSpellName = function(id) local s = stub.spells[id]; return s and s.name end,
+  GetSpellTexture = function(id) local s = stub.spells[id]; return s and s.icon end,
+}
+C_Timer = {
+  After = function(_, fn) stub.timers[#stub.timers + 1] = { fn = fn } end,
+  NewTicker = function(_, fn)
+    local t = { fn = fn, ticker = true }
+    function t:Cancel() self.cancelled = true end
+    stub.timers[#stub.timers + 1] = t
+    return t
+  end,
+}
+function IsInRaid() return stub.inRaid end
+function IsInGroup() return stub.inGroup or stub.inRaid end
+function GetNumGroupMembers() return #stub.roster end
+function GetRaidRosterInfo(i)
+  local m = stub.roster[i]
+  if m then return m.name, m.rank or 0, m.subgroup or 1, 60, m.class, m.class end
+end
+function UnitIsGroupLeader() return stub.leader end
+function UnitIsGroupAssistant() return stub.assistant end
+C_ChatInfo = {
+  RegisterAddonMessagePrefix = function(p) stub.prefix = p; return true end,
+  SendAddonMessage = function(prefix, text, channel, target)
+    if stub.sendResult == 0 then
+      stub.sent[#stub.sent + 1] = { prefix = prefix, text = text, channel = channel, target = target }
+    end
+    return stub.sendResult
+  end,
+}
