@@ -1,0 +1,120 @@
+local _, ns = ...
+
+-- Écrit la consigne dans les ensembles de totems du jeu.
+-- Méthode vérifiée en jeu (sonde, build 71139) : un bouton sécurisé « multispell » cliqué hors combat.
+-- Un clic écrit un emplacement ; le bouton se réarme aussitôt sur le suivant.
+local Apply = { set = "elements" }
+ns.Apply = Apply
+local Data, Sets, Comm, Coverage = ns.Data, ns.Sets, ns.Comm, ns.Coverage
+
+local done = {} -- éléments tout juste écrits, en attendant que le jeu confirme
+
+local function myRow(set)
+  local consigne = Comm.consignes[set]
+  local row = consigne and Comm.me and consigne.data[Comm.me]
+  return row, consigne
+end
+
+-- L'id à écrire pour un id de consigne : mon rang de la même famille, ou l'id lui-même si je le connais.
+local function target(want)
+  local key = Data.Family(want)
+  if key then return Sets.BestRank(key) end
+  for _, id in ipairs(Sets.KnownList()) do
+    if id == want then return id end
+  end
+  return nil
+end
+
+-- Emplacements à écrire : { element, slot, spell }, dans l'ordre du jeu.
+local function pending(set)
+  local row = myRow(set)
+  if not row then return {}, {} end
+  local diff = Coverage.Differs(Sets.Read()[set], row)
+  local list, missing = {}, {}
+  for _, element in ipairs(Data.ELEMENTS) do
+    if row[element] and row[element] ~= 0 then
+      local spell = target(row[element])
+      if not spell then
+        missing[element] = true
+      elseif diff[element] then
+        list[#list + 1] = { element = element, slot = Data.Slot(set, element), spell = spell }
+      end
+    end
+  end
+  return list, missing
+end
+
+function Apply.Missing(set)
+  local _, missing = pending(set)
+  return missing
+end
+
+function Apply.Remaining(set)
+  return #(pending(set))
+end
+
+function Apply.Status(set)
+  if not ns.isShaman or not myRow(set) then return "aucune" end
+  if #(pending(set)) == 0 then return "appliquee" end
+  if InCombatLockdown() then return "combat" end
+  return "a_appliquer"
+end
+
+local function arm()
+  local button = Apply.button
+  if not button then return end
+  local nextOne
+  for _, p in ipairs(pending(Apply.set)) do
+    if not done[p.element] then
+      nextOne = p
+      break
+    end
+  end
+  if nextOne then
+    button.element = nextOne.element
+    button:SetAttribute("type", "multispell")
+    button:SetAttribute("action", nextOne.slot)
+    button:SetAttribute("spell", nextOne.spell)
+  else
+    button.element = nil
+    button:SetAttribute("type", nil)
+  end
+end
+
+function Apply.Prepare(set)
+  if set then Apply.set = set end
+  ns.OutOfCombat("apply", arm)
+end
+
+if ns.isShaman then
+  local button = CreateFrame("Button", "ShammyPowerApplyButton", UIParent, "SecureActionButtonTemplate")
+  button:RegisterForClicks("AnyUp", "AnyDown")
+  button:Hide()
+  Apply.button = button
+
+  -- L'élément visé est noté avant le clic : le jeu peut réarmer le bouton pendant le clic.
+  button:SetScript("PreClick", function(self) self.clicked = self.element end)
+  button:SetScript("PostClick", function(self)
+    if InCombatLockdown() then return end
+    if self.clicked then done[self.clicked] = true end
+    self.clicked = nil
+    arm()
+    C_Timer.After(1, function()
+      done = {}
+      Apply.Prepare()
+    end)
+  end)
+
+  local function refresh()
+    done = {}
+    Apply.Prepare()
+  end
+  Sets.OnChange(refresh)
+  Comm.OnUpdate(refresh)
+  -- Juste avant le verrouillage de combat : on désarme, pour qu'un clic en combat n'écrive rien.
+  ns.On("PLAYER_REGEN_DISABLED", function()
+    button.element = nil
+    button:SetAttribute("type", nil)
+  end)
+  ns.On("PLAYER_REGEN_ENABLED", refresh)
+end
