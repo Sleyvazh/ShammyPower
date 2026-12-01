@@ -257,15 +257,33 @@ test("set_change_resent", function()
   ok(stub.lastSent("S").text:find("10627", 1, true))
 end)
 
-test("saved_consigne_restored_and_expired", function()
-  stub.now = 2000000
-  ShammyPowerCharDB = { consignes = {
-    elements = { seq = (2000000 - 3600) * 100, from = "Rehgar", set = "elements", data = {} },
-    esprits = { seq = (2000000 - 86400) * 100, from = "Rehgar", set = "esprits", data = {} },
-  } }
+test("saved_consigne_restored_in_group", function()
+  raid()
+  ShammyPowerCharDB = { consignes = { elements = { seq = 500, from = "Rehgar", set = "elements", data = {} } } }
   local ns = stub.load()
-  ok(ns.Comm.consignes.elements, "une heure : gardee")
-  eq(ns.Comm.consignes.esprits, nil, "un jour : oubliee")
+  stub.tick()
+  ok(ns.Comm.consignes.elements, "toujours en raid apres un /reload : gardee")
+end)
+
+test("saved_consigne_dropped_when_not_in_group", function()
+  ShammyPowerCharDB = { consignes = { elements = { seq = 500, from = "Rehgar", set = "elements", data = {} } } }
+  local ns = stub.load()
+  stub.tick()
+  eq(ns.Comm.consignes.elements, nil)
+  eq(ShammyPowerCharDB.consignes.elements, nil)
+end)
+
+test("consigne_dropped_on_leaving_group", function()
+  raid()
+  local ns = stub.load()
+  stub.receive("Rehgar", "1|C|500|1/1|elements|Thrall|16387,10442,10497,10614")
+  ok(ns.Comm.consignes.elements)
+  local n = 0
+  ns.Comm.OnUpdate(function() n = n + 1 end)
+  stub.inRaid, stub.roster = false, {}
+  stub.fire("GROUP_ROSTER_UPDATE")
+  eq(ns.Comm.consignes.elements, nil, "effacee en quittant le raid")
+  ok(n >= 1)
 end)
 
 return T

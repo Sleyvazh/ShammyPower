@@ -4,7 +4,7 @@ local function test(n, f) T[#T + 1] = { n, f } end
 test("defaults_filled", function()
   ShammyPowerDB = { foo = 1 }
   local ns = stub.load()
-  eq(ns.db.theme, "forever")
+  eq(ns.db.theme, "natif")
   eq(ns.db.iconSize, 38)
   eq(ns.db.border, "carree")
   eq(ns.db.timer, "icone")
@@ -16,10 +16,17 @@ test("defaults_filled", function()
 end)
 
 test("defaults_keep_user_choice", function()
-  ShammyPowerDB = { theme = "epure", iconSize = 44 }
+  ShammyPowerDB = { theme = "elementaire", iconSize = 44 }
   local ns = stub.load()
-  eq(ns.db.theme, "epure")
+  eq(ns.db.theme, "elementaire")
   eq(ns.db.iconSize, 44)
+end)
+
+test("removed_themes_fall_back_to_native", function()
+  ShammyPowerDB = { theme = "epure" }
+  eq(stub.load().db.theme, "natif")
+  ShammyPowerDB = { theme = "forever" }
+  eq(stub.load().db.theme, "natif")
 end)
 
 test("shaman_flag", function()

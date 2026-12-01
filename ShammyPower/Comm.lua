@@ -11,7 +11,6 @@ local Data, Sets = ns.Data, ns.Sets
 local PREFIX = "ShammyPower"
 local WIRE = "1"
 local VERSION = "0.1.0"
-local EXPIRY = 12 * 3600
 local VALID_SET = { elements = true, ancetres = true, esprits = true }
 
 local me
@@ -287,11 +286,21 @@ function Comm.Rebuild()
   notify()
 end
 
+-- Une consigne ne vaut que pour le groupe en cours : on l'oublie en le quittant.
+local function forget()
+  if channel() or next(Comm.consignes) == nil then return end
+  for set in pairs(Comm.consignes) do Comm.consignes[set] = nil end
+  buffers = {}
+  notify()
+end
+
 local function groupChanged()
   Comm.Rebuild()
   if channel() then
     hello()
     scheduleSets()
+  else
+    forget()
   end
 end
 
@@ -300,10 +309,9 @@ ns.OnReady(function()
   if C_ChatInfo.RegisterAddonMessagePrefix then C_ChatInfo.RegisterAddonMessagePrefix(PREFIX) end
   local saved = ns.chardb.consignes
   if type(saved) == "table" then
-    local now = time()
     for set, consigne in pairs(saved) do
       if VALID_SET[set] and type(consigne) == "table" and type(consigne.seq) == "number"
-        and type(consigne.data) == "table" and now - consigne.seq / 100 < EXPIRY then
+        and type(consigne.data) == "table" then
         Comm.consignes[set] = consigne
         if consigne.seq > highest then highest = consigne.seq end
       end
@@ -313,7 +321,11 @@ ns.OnReady(function()
   Comm.Rebuild()
 end)
 ns.On("GROUP_ROSTER_UPDATE", groupChanged)
-ns.On("PLAYER_ENTERING_WORLD", groupChanged)
+-- À la connexion ou après un /reload, le groupe peut n'être connu qu'un instant plus tard.
+ns.On("PLAYER_ENTERING_WORLD", function()
+  Comm.Rebuild()
+  C_Timer.After(3, groupChanged)
+end)
 ns.On("PLAYER_REGEN_ENABLED", function() flush() end)
 Sets.OnChange(function()
   if not me then return end

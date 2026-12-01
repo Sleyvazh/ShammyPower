@@ -284,3 +284,5 @@ C_ChatInfo = {
     return stub.sendResult
   end,
 }
+
+UISpecialFrames = {}
