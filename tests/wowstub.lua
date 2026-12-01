@@ -176,8 +176,23 @@ DEFAULT_CHAT_FRAME = { messages = {} }
 function DEFAULT_CHAT_FRAME:AddMessage(m) table.insert(self.messages, m) end
 function GetLocale() return stub.locale end
 function InCombatLockdown() return stub.combat end
-function UnitClass() return stub.class, stub.class end
-function UnitName(unit) return stub.name end
+stub.units = {}
+function UnitClass(unit)
+  local u = unit and unit ~= "player" and stub.units[unit]
+  if unit and unit ~= "player" then
+    if u then return u.class, u.class end
+    return nil
+  end
+  return stub.class, stub.class
+end
+function UnitName(unit)
+  if unit and unit ~= "player" then
+    local u = stub.units[unit]
+    return u and u.name or nil
+  end
+  return stub.name
+end
+function UnitExists(unit) return unit == "player" or stub.units[unit] ~= nil end
 function UnitLevel() return 60 end
 function GetBuildInfo() return "1.60.1", "70707", "Nov 4 2026", 16001 end
 function GetTime() return stub.now or 0 end
@@ -188,6 +203,28 @@ function GetActionInfo(slot)
 end
 function GetMultiCastTotemSpells(slot)
   return unpack(stub.known[slot] or {})
+end
+-- Totems releves par la sonde sur le build 71139 (chaman 60), plus deux rangs bas pour les tests.
+stub.CATALOG = {
+  fire = { { 10438, "Searing Totem", 135825 }, { 10587, "Magma Totem", 135826 }, { 10479, "Frost Resistance Totem", 135866 }, { 16387, "Flametongue Totem", 136040 } },
+  earth = { { 10428, "Stoneclaw Totem", 136097 }, { 10408, "Stoneskin Totem", 136098 }, { 10442, "Strength of Earth Totem", 136023 }, { 8143, "Tremor Totem", 136108 }, { 2484, "Earthbind Totem", 136102 } },
+  water = { { 10497, "Mana Spring Totem", 136053 }, { 10538, "Fire Resistance Totem", 135832 }, { 8170, "Disease Cleansing Totem", 136019 }, { 8166, "Poison Cleansing Totem", 136070 }, { 10463, "Healing Stream Totem", 135127 } },
+  air = { { 10614, "Windfury Totem", 136114 }, { 8177, "Grounding Totem", 136039 }, { 10627, "Grace of Air Totem", 136046 }, { 10601, "Nature Resistance Totem", 136061 }, { 15112, "Windwall Totem", 136022 }, { 6495, "Sentry Totem", 136082 } },
+}
+for _, list in pairs(stub.CATALOG) do
+  for _, t in ipairs(list) do stub.spells[t[1]] = { name = t[2], icon = t[3] } end
+end
+stub.spells[8512] = { name = "Windfury Totem", icon = 136114 }          -- rang 1
+stub.spells[8075] = { name = "Strength of Earth Totem", icon = 136023 } -- rang 1
+stub.spells[99999] = { name = "Totem inconnu", icon = 1 }
+-- Donne au joueur tous les totems du niveau 60 (ou une liste d'ids par element).
+function stub.learn(custom)
+  for i, element in ipairs({ "fire", "earth", "water", "air" }) do
+    local ids = {}
+    if custom then ids = custom[element] or {}
+    else for _, t in ipairs(stub.CATALOG[element]) do ids[#ids + 1] = t[1] end end
+    stub.known[132 + i] = ids
+  end
 end
 function GetTotemInfo(i)
   local t = stub.totems[i]
@@ -214,7 +251,10 @@ function GetRaidRosterInfo(i)
   local m = stub.roster[i]
   if m then return m.name, m.rank or 0, m.subgroup or 1, 60, m.class, m.class end
 end
-function UnitIsGroupLeader() return stub.leader end
+function UnitIsGroupLeader(unit)
+  if unit and unit ~= "player" then local u = stub.units[unit]; return u and u.leader or false end
+  return stub.leader
+end
 function UnitIsGroupAssistant() return stub.assistant end
 C_ChatInfo = {
   RegisterAddonMessagePrefix = function(p) stub.prefix = p; return true end,
