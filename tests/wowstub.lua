@@ -256,6 +256,25 @@ function UnitIsGroupLeader(unit)
   return stub.leader
 end
 function UnitIsGroupAssistant() return stub.assistant end
+function stub.raid(list)
+  stub.inRaid = true
+  stub.roster = list
+end
+function stub.receive(sender, text, channel)
+  stub.fire("CHAT_MSG_ADDON", "ShammyPower", text, channel or "RAID", sender)
+end
+function stub.lastSent(kind)
+  for i = #stub.sent, 1, -1 do
+    if not kind or stub.sent[i].text:match("^1|" .. kind) then return stub.sent[i] end
+  end
+end
+function stub.countSent(kind)
+  local n = 0
+  for _, m in ipairs(stub.sent) do
+    if m.text:match("^1|" .. kind) then n = n + 1 end
+  end
+  return n
+end
 C_ChatInfo = {
   RegisterAddonMessagePrefix = function(p) stub.prefix = p; return true end,
   SendAddonMessage = function(prefix, text, channel, target)
