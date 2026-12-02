@@ -3,6 +3,7 @@ local ADDON, ns = ...
 ns.DEFAULTS = {
   theme = "forever",
   accent = "c9a227",
+  accentMode = "auto",
   iconSize = 38,
   alphaOOC = 1,
   border = "carree",

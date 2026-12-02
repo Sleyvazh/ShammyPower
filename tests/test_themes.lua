@@ -183,13 +183,15 @@ test("welcome_not_shown_again", function()
   ok(not (ShammyPowerWelcome and ShammyPowerWelcome:IsShown()), "pas d'accueil la deuxieme fois")
 end)
 
-test("welcome_has_theme_cards_and_settings", function()
+test("welcome_has_choice_buttons", function()
   local ns = stub.load()
-  local s = ns.UI.Welcome.settings
-  eq(#s.cards, 3, "EllesmereUI cachee")
-  eq(s.cards[1].key, "forever")
-  eq(s.cards[1].selected, true, "Forever preselectionne")
-  ok(s.controls.iconSize and s.controls.alphaOOC and s.controls.border and s.controls.timer and s.controls.accent)
+  local c = ns.UI.Welcome.settings.controls
+  eq(#c.theme.buttons, 3, "EllesmereUI cache")
+  eq(c.theme.buttons[1].value, "forever")
+  eq(c.theme.buttons[1].selected, true, "Forever preselectionne")
+  for _, key in ipairs({ "accentMode", "iconSize", "alphaOOC", "border", "timer", "locked", "labels" }) do
+    ok(c[key] and c[key].buttons, "boutons pour " .. key)
+  end
 end)
 
 test("options_slash_opens_window", function()
@@ -197,9 +199,16 @@ test("options_slash_opens_window", function()
   local ns = stub.load()
   stub.slash("/shammy options")
   ok(ShammyPowerOptions:IsShown())
-  eq(#ns.UI.Options.settings.cards, 3)
   stub.slash("/shammy options")
   eq(ShammyPowerOptions:IsShown(), false, "la meme commande referme")
+end)
+
+test("ellesmere_button_when_installed", function()
+  EllesmereUI = {}
+  ShammyPowerDB = { welcomed = true }
+  local ns = stub.load()
+  stub.slash("/shammy options")
+  eq(#ns.UI.Options.settings.controls.theme.buttons, 4)
 end)
 
 test("modern_close_button_hides_window", function()
@@ -211,61 +220,93 @@ test("modern_close_button_hides_window", function()
   eq(ShammyPowerOptions:IsShown(), false)
 end)
 
-test("slider_changes_setting", function()
-  ShammyPowerDB = { welcomed = true }
-  local ns = stub.load()
-  stub.slash("/shammy options")
-  local slider = ns.UI.Options.settings.controls.iconSize.slider
-  slider:GetScript("OnValueChanged")(slider, 47.4)
-  eq(ns.db.iconSize, 47)
-end)
+local function click(ns, key, index)
+  local b = ns.UI.Options.settings.controls[key].buttons[index]
+  b:GetScript("OnClick")(b)
+end
 
-test("labels_setting_in_options", function()
-  ShammyPowerDB = { welcomed = true }
-  local ns = stub.load()
-  eq(ns.db.labels, false)
-  stub.slash("/shammy options")
-  local seg = ns.UI.Options.settings.controls.labels
-  seg.buttons[2]:GetScript("OnClick")(seg.buttons[2])
-  eq(ns.db.labels, true)
-end)
-
-test("dropdown_changes_setting", function()
+test("choice_buttons_change_settings", function()
   ShammyPowerDB = { welcomed = true }
   local ns = stub.load()
   stub.slash("/shammy options")
-  local dd = ns.UI.Options.settings.controls.border
-  eq(dd.button.label:GetText(), "Carrée")
-  eq(dd.list:IsShown(), false)
-  dd.button:GetScript("OnClick")(dd.button)
-  eq(dd.list:IsShown(), true, "la liste s'ouvre")
-  eq(#dd.items, 3)
-  eq(dd.items[1].check:IsShown(), true, "coche sur le choix actuel")
-  dd.items[3]:GetScript("OnClick")(dd.items[3])
+  click(ns, "iconSize", 3)
+  eq(ns.db.iconSize, 46)
+  click(ns, "iconSize", 1)
+  eq(ns.db.iconSize, 30)
+  click(ns, "alphaOOC", 2)
+  eq(ns.db.alphaOOC, 0.75)
+  click(ns, "border", 3)
   eq(ns.db.border, "ronde")
-  eq(dd.list:IsShown(), false)
-  eq(dd.button.label:GetText(), "Ronde")
-end)
-
-test("dropdown_timer", function()
-  ShammyPowerDB = { welcomed = true }
-  local ns = stub.load()
-  stub.slash("/shammy options")
-  local dd = ns.UI.Options.settings.controls.timer
-  dd.button:GetScript("OnClick")(dd.button)
-  dd.items[2]:GetScript("OnClick")(dd.items[2])
+  click(ns, "timer", 2)
   eq(ns.db.timer, "barre")
+  click(ns, "theme", 2)
+  eq(ns.db.theme, "vanilla")
+  eq(ns.UI.Options.settings.controls.theme.buttons[2].selected, true)
+  eq(ns.UI.Options.settings.controls.theme.buttons[1].selected, false)
 end)
 
-test("only_one_dropdown_open", function()
+test("old_icon_size_highlights_nearest", function()
+  ShammyPowerDB = { welcomed = true, iconSize = 44 }
+  local ns = stub.load()
+  stub.slash("/shammy options")
+  eq(ns.UI.Options.settings.controls.iconSize.buttons[3].selected, true, "44 -> Grande")
+end)
+
+test("rows_aligned_same_width", function()
   ShammyPowerDB = { welcomed = true }
   local ns = stub.load()
   stub.slash("/shammy options")
-  local a, b = ns.UI.Options.settings.controls.border, ns.UI.Options.settings.controls.timer
-  a.button:GetScript("OnClick")(a.button)
-  b.button:GetScript("OnClick")(b.button)
-  eq(a.list:IsShown(), false)
-  eq(b.list:IsShown(), true)
+  local c = ns.UI.Options.settings.controls
+  local function total(key)
+    local n, w = #c[key].buttons, 0
+    for _, b in ipairs(c[key].buttons) do w = w + b:GetWidth() end
+    return math.floor(w + (n - 1) * 3 + 0.5)
+  end
+  eq(total("theme"), total("iconSize"), "toutes les rangees ont la meme largeur")
+  eq(total("locked"), total("border"))
+end)
+
+test("accent_auto_class_color", function()
+  local ns = stub.load()
+  eq(ns.db.accentMode, "auto")
+  local c = ns.Themes.Accent()
+  eq(math.floor(c[3] * 100 + 0.5), 87, "bleu de classe du chaman")
+  eq(ns.Themes.AccentSource(), "class")
+end)
+
+test("accent_auto_from_ellesmere", function()
+  EllesmereUI = { GetAccentColor = function() return 0.9, 0.1, 0.4 end }
+  local ns = stub.load()
+  local c = ns.Themes.Accent()
+  eq(c[1], 0.9)
+  eq(ns.Themes.AccentSource(), "ellesmere")
+end)
+
+test("accent_ellesmere_broken_falls_back", function()
+  EllesmereUI = { GetAccentColor = function() error("boum") end }
+  local ns = stub.load()
+  eq(ns.Themes.AccentSource(), "class")
+end)
+
+test("accent_custom", function()
+  local ns = stub.load()
+  ns.Themes.Set("accent", "ff8800")
+  ns.Themes.Set("accentMode", "custom")
+  eq(ns.Themes.Accent()[1], 1)
+  eq(ns.Themes.AccentSource(), "custom")
+end)
+
+test("accent_custom_button_opens_picker", function()
+  ShammyPowerDB = { welcomed = true }
+  local opened
+  ColorPickerFrame = { SetupColorPickerAndShow = function(self, info) opened = info end, GetColorRGB = function() return 0, 1, 0 end }
+  local ns = stub.load()
+  stub.slash("/shammy options")
+  click(ns, "accentMode", 2)
+  eq(ns.db.accentMode, "custom")
+  ok(opened, "selecteur de couleur ouvert")
+  opened.swatchFunc()
+  eq(ns.db.accent, "00ff00")
 end)
 
 test("game_options_entry", function()

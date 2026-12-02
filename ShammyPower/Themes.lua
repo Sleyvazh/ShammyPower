@@ -96,10 +96,57 @@ end
 
 function Themes.Get() return THEMES[Themes.Current()] end
 
+-- Couleur d'accent : personnalisée, sinon celle d'EllesmereUI s'il en donne une, sinon la couleur de classe du chaman.
+local SHAMAN_BLUE = { 0, 0.44, 0.87, 1 }
+
+local function euiAccent()
+  if type(EllesmereUI) ~= "table" then return nil end
+  local function pack(a, b, c)
+    if type(a) == "table" then
+      local r, g, bl = a.r or a[1], a.g or a[2], a.b or a[3]
+      if type(r) == "number" and type(g) == "number" and type(bl) == "number" then return { r, g, bl, 1 } end
+    elseif type(a) == "number" and type(b) == "number" and type(c) == "number" then
+      return { a, b, c, 1 }
+    end
+  end
+  for _, name in ipairs({ "GetAccentColor", "GetAccent", "GetThemeColor" }) do
+    local fn = EllesmereUI[name]
+    if type(fn) == "function" then
+      local good, a, b, c = pcall(fn, EllesmereUI)
+      local color = good and pack(a, b, c)
+      if not color then
+        good, a, b, c = pcall(fn)
+        color = good and pack(a, b, c)
+      end
+      if color then return color end
+    end
+  end
+  for _, name in ipairs({ "accentColor", "AccentColor", "ACCENT_COLOR" }) do
+    local color = pack(EllesmereUI[name])
+    if color then return color end
+  end
+end
+
+local function classColor()
+  local c = type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS.SHAMAN
+  if c and type(c.r) == "number" then return { c.r, c.g, c.b, 1 } end
+  return SHAMAN_BLUE
+end
+
+function Themes.AccentSource()
+  if ns.db and ns.db.accentMode == "custom" then return "custom" end
+  if euiAccent() then return "ellesmere" end
+  return "class"
+end
+
 function Themes.Accent()
-  local hex = ns.db and ns.db.accent
-  if type(hex) == "string" and hex:match("^%x%x%x%x%x%x$") then return rgb(hex) end
-  return rgb("c9a227")
+  local source = Themes.AccentSource()
+  if source == "custom" then
+    local hex = ns.db.accent
+    if type(hex) == "string" and hex:match("^%x%x%x%x%x%x$") then return rgb(hex) end
+    return classColor()
+  end
+  return euiAccent() or classColor()
 end
 
 -- Distance entre le haut d'une fenêtre et son contenu (le portrait du thème Forever prend de la place).
@@ -116,6 +163,7 @@ local CHOICES = {
   theme = { forever = true, vanilla = true, elementaire = true, ellesmere = true },
   border = { carree = true, rognee = true, ronde = true },
   timer = { icone = true, barre = true, masquee = true },
+  accentMode = { auto = true, custom = true },
 }
 
 local function clamp(v, low, high) return math.max(low, math.min(high, v)) end
@@ -368,7 +416,7 @@ function Themes.StyleButton(button)
   if button.SetBackdrop then
     button:SetBackdrop(FLAT_BACKDROP)
     button:SetBackdropColor(0, 0, 0, 0)
-    button:SetBackdropBorderColor(unpack(button.selected and flat.selEdge or flat.edge))
+    button:SetBackdropBorderColor(unpack(button.selected and Themes.Accent() or flat.edge))
   end
   label:SetTextColor(unpack(button.selected and flat.selText or flat.text))
 end
@@ -527,7 +575,7 @@ ns.Slash("diag", function()
   local list = {}
   for what in pairs(Themes.missing) do list[#list + 1] = what end
   table.sort(list)
-  ns.db.diag = { at = time(), theme = Themes.Current(), missing = Themes.missing }
+  ns.db.diag = { at = time(), theme = Themes.Current(), missing = Themes.missing, accent = Themes.AccentSource() }
   if #list == 0 then
     ns.Print(ns.L("DIAG_OK"))
   else

@@ -425,3 +425,17 @@ function stub.euiCount(name, target)
   end
   return n
 end
+
+RAID_CLASS_COLORS = { SHAMAN = { r = 0, g = 0.44, b = 0.87, colorStr = "ff0070dd" } }
+stub.whispers = {}
+function SendChatMessage(text, chatType, lang, target)
+  if stub.combat then table.insert(stub.protectedCalls, "SendChatMessage") return end
+  table.insert(stub.whispers, { text = text, chatType = chatType, target = target })
+end
+C_Spell.GetSpellLink = function(id)
+  local s = stub.spells[id]
+  if s then return "|cff71d5ff|Hspell:" .. id .. ":0|h[" .. s.name .. "]|h|r" end
+end
+stub.spells[66842] = { name = "Call of the Elements", icon = 1 }
+stub.spells[66843] = { name = "Call of the Ancestors", icon = 1 }
+stub.spells[66844] = { name = "Call of the Spirits", icon = 1 }

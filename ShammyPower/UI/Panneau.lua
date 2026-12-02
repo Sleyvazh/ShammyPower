@@ -21,10 +21,16 @@ local function virtual()
   local list = {}
   for _, m in ipairs(Comm.roster) do
     local v = { name = m.name, subgroup = m.subgroup, addon = m.addon, known = m.known, knownIds = m.knownIds }
-    if m.sets and m.sets[P.set] then
+    -- Chaman sans addon : ses totems ne sont pas connus ; on part de ce qui lui a été envoyé (ou de rien).
+    local base = m.sets and m.sets[P.set]
+    if not base and not m.addon then
+      local consigne = Comm.consignes[P.set]
+      base = consigne and consigne.data[m.name] or {}
+    end
+    if base then
       local row = {}
       for _, element in ipairs(Data.ELEMENTS) do
-        row[element] = (draft[m.name] and draft[m.name][element]) or m.sets[P.set][element] or 0
+        row[element] = (draft[m.name] and draft[m.name][element]) or base[element] or 0
       end
       v.sets = { [P.set] = row }
     end
@@ -50,8 +56,8 @@ function P.Model()
   for i, v in ipairs(list) do
     local row = { name = v.name, subgroup = v.subgroup, addon = v.addon, me = v.name == Comm.me }
     if v.sets then
-      local actual = Comm.roster[i].sets[set]
-      local diff = (not dirty and consigne and consigne.data[v.name]) and Coverage.Differs(actual, consigne.data[v.name]) or {}
+      local actual = Comm.roster[i].sets and Comm.roster[i].sets[set]
+      local diff = (actual and not dirty and consigne and consigne.data[v.name]) and Coverage.Differs(actual, consigne.data[v.name]) or {}
       row.cells = {}
       for _, element in ipairs(Data.ELEMENTS) do
         row.cells[element] = { id = v.sets[set][element], dup = (dup[v.name] and dup[v.name][element]) or false,
@@ -71,10 +77,14 @@ function P.Choices(name, element)
   for _, v in ipairs(list) do
     if v.name == name then who = v end
   end
-  if not (who and who.sets and who.known and who.known[element]) then return out end
+  if not (who and who.sets) then return out end
+  -- Sans addon, on ne sait pas ce qu'il connaît : tous les totems de l'élément sont proposés.
+  local all = not who.addon
+  if not all and not (who.known and who.known[element]) then return out end
   local currentKey = Data.Family(who.sets[P.set][element])
   for _, key in ipairs(Data.ByElement(element)) do
-    if who.known[element][key] and who.knownIds[key] then
+    local id = all and Data.TOTEMS[key].id or (who.knownIds and who.knownIds[key])
+    if id and (all or who.known[element][key]) then
       local taken = false
       for _, other in ipairs(list) do
         if other ~= who and other.sets and Data.Family(other.sets[P.set][element]) == key
@@ -82,7 +92,7 @@ function P.Choices(name, element)
           taken = true
         end
       end
-      out[#out + 1] = { id = who.knownIds[key], key = key, taken = taken, current = key == currentKey }
+      out[#out + 1] = { id = id, key = key, taken = taken, current = key == currentKey }
     end
   end
   return out
@@ -90,7 +100,7 @@ end
 
 function P.Pick(name, element, id)
   local m = member(name)
-  if not (m and m.sets) then return end
+  if not (m and (m.sets or not m.addon)) then return end
   draft[name] = draft[name] or {}
   draft[name][element] = id
   P.Render()
@@ -110,14 +120,77 @@ function P.Auto()
   P.Render()
 end
 
+-- Message privé (en anglais, avec des liens de sorts que le jeu affiche dans la langue de celui qui le reçoit).
+local EN_ELEMENT = { earth = "Earth", fire = "Fire", water = "Water", air = "Air" }
+local MAX_LEN = 255
+
+local function spellLink(id)
+  if C_Spell and C_Spell.GetSpellLink then
+    local good, link = pcall(C_Spell.GetSpellLink, id)
+    if good and link then return link end
+  end
+  if GetSpellLink then
+    local good, link = pcall(GetSpellLink, id)
+    if good and link then return link end
+  end
+  return "[" .. (Data.Name(id) or tostring(id)) .. "]"
+end
+
+local function whisperLines(row)
+  local parts = {}
+  for _, element in ipairs(Data.DISPLAY) do
+    local id = row[element]
+    if id and id ~= 0 then parts[#parts + 1] = EN_ELEMENT[element] .. " " .. spellLink(id) end
+  end
+  if #parts == 0 then return {} end
+  local lines = {}
+  local line = "[Shammy Power] Your totems for " .. spellLink(CALL_SPELL[P.set]) .. ": "
+  local first = true
+  for _, part in ipairs(parts) do
+    local add = (first and "" or ", ") .. part
+    if #line + #add > MAX_LEN then
+      lines[#lines + 1] = line
+      line = "[Shammy Power] " .. part
+    else
+      line = line .. add
+    end
+    first = false
+  end
+  lines[#lines + 1] = line
+  return lines
+end
+
+function P.Whisper(name)
+  if not Comm.CanSend("player") then return false end
+  local row
+  for _, v in ipairs(virtual()) do
+    if v.name == name and v.sets then row = v.sets[P.set] end
+  end
+  local lines = row and whisperLines(row) or {}
+  if #lines == 0 then return false end
+  ns.OutOfCombat("whisper:" .. name, function()
+    for _, text in ipairs(lines) do pcall(SendChatMessage, text, "WHISPER", nil, name) end
+  end)
+  return true
+end
+
+local function hasTotem(row)
+  for _, element in ipairs(Data.ELEMENTS) do
+    if row[element] and row[element] ~= 0 then return true end
+  end
+  return false
+end
+
 function P.Send()
   if not Comm.CanSend("player") then return false end
-  local data = {}
+  local data, whisper = {}, {}
   for _, v in ipairs(virtual()) do
-    if v.addon and v.sets then data[v.name] = v.sets[P.set] end
+    if v.sets and (v.addon or hasTotem(v.sets[P.set])) then data[v.name] = v.sets[P.set] end
+    if v.sets and not v.addon and hasTotem(v.sets[P.set]) then whisper[#whisper + 1] = v.name end
   end
   if next(data) == nil then return false end
   if not Comm.SendConsigne(P.set, data) then return false end
+  for _, name in ipairs(whisper) do P.Whisper(name) end
   draft = {}
   P.sentAt = true
   P.Render()
@@ -132,8 +205,8 @@ end
 
 -- Affichage ---------------------------------------------------------------
 -- Tailles fixes : une ligne par chaman de hauteur constante, rien ne bouge selon les noms.
-local WIDTH, LEFT, NAME_W, ICON, HEAD = 440, 12, 112, 34, 16
-local CELL_W = (WIDTH - 2 * LEFT - NAME_W) / 4
+local WIDTH, LEFT, NAME_W, ICON, HEAD, MP_W = 440, 12, 104, 34, 16, 34
+local CELL_W = (WIDTH - 2 * LEFT - NAME_W - MP_W) / 4
 local COVER_ICON, LABEL_H, FLY_ICON = 28, 13, 30
 
 local function rowHeight() return ns.db.labels and 56 or 42 end
@@ -204,9 +277,19 @@ local function newRow(index)
   row.sub:SetWidth(NAME_W - 4)
   row.sub:SetJustifyH("LEFT")
   row.sub:SetWordWrap(false)
-  row.noAddon = row.frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  row.noAddon:SetPoint("LEFT", row.frame, "LEFT", NAME_W + 8, 0)
-  row.noAddon:SetText(L("NO_ADDON"))
+  row.mp = Themes.NewButton(row.frame, "MP", MP_W - 4, 20)
+  row.mp:SetPoint("RIGHT", row.frame, "RIGHT", 0, 0)
+  row.mp:SetScript("OnClick", function()
+    if P.Whisper(row.who) then P.whispered = row.who end
+    P.Render()
+  end)
+  row.mp:SetScript("OnEnter", function(self)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(L("MP_TIP"))
+    GameTooltip:Show()
+  end)
+  row.mp:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   for i, element in ipairs(Data.DISPLAY) do
     local cell = { icon = Themes.NewIcon(row.frame) }
     ns.UI.SpellTooltip(cell.icon)
@@ -262,9 +345,11 @@ function P.Render()
     row.frame:ClearAllPoints()
     row.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", LEFT, -HEAD - (i - 1) * rowH)
     row.name:SetText(data.name)
-    row.name:SetTextColor(0, 0.44, 0.87, 1)
-    row.sub:SetText(L("GROUP", data.subgroup or 1) .. (data.me and (" · " .. L("YOU")) or ""))
-    row.noAddon:SetShown(not data.cells)
+    if data.addon then row.name:SetTextColor(0, 0.44, 0.87, 1) else row.name:SetTextColor(0.56, 0.53, 0.45, 1) end
+    row.sub:SetText(L("GROUP", data.subgroup or 1) .. (data.me and (" · " .. L("YOU")) or "")
+      .. (data.addon and "" or (" · " .. L("NO_ADDON_SHORT"))))
+    row.mp:SetShown(not data.addon and model.canSend)
+    row.mp.label:SetText(P.whispered == data.name and "✓" or "MP")
     local iconY = labels and -(rowH - ICON - 2 - LABEL_H) / 2 or -(rowH - ICON) / 2
     for _, element in ipairs(Data.DISPLAY) do
       local cell, info = row.cells[element], data.cells and data.cells[element]
@@ -276,7 +361,7 @@ function P.Render()
         cell.icon.state = (info.dup and "dup") or (info.differs and "diff") or nil
         Themes.StyleIcon(cell.icon, element, ICON)
         ns.UI.SetIconSpell(cell.icon, info.id)
-        cell.label:SetText(info.id ~= 0 and shortName(info.id) or L("EMPTY"))
+        cell.label:SetText(info.id ~= 0 and shortName(info.id) or (data.addon and L("EMPTY") or "+"))
         if info.dup then cell.label:SetTextColor(0.88, 0.35, 0.31, 1) else Themes.Text(cell.label, true) end
       end
     end
@@ -395,10 +480,14 @@ local function build()
   end
   for i, element in ipairs(Data.DISPLAY) do
     local header = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    header:SetPoint("TOP", holder, "TOPLEFT", LEFT + NAME_W + (i - 0.5) * CELL_W, 0)
+    header:SetPoint("TOP", holder, "TOPLEFT", LEFT + NAME_W + (i - 0.5) * CELL_W, -2)
     header:SetText(L("EL_" .. element))
     P.headers[i] = header
   end
+  -- Petit bouton des réglages, en haut à droite.
+  P.gear = Themes.NewButton(frame.body, L("SETTINGS"), 72, 18, "flat")
+  P.gear:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -32, -32)
+  P.gear:SetScript("OnClick", function() ns.UI.Options.Open() end)
   P.empty = holder:CreateFontString(nil, "OVERLAY", "GameFontDisable")
   P.empty:SetPoint("TOPLEFT", holder, "TOPLEFT", LEFT, -HEAD - 12)
   P.empty:SetText(L("NO_SHAMAN"))

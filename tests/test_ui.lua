@@ -283,6 +283,112 @@ test("theme_switch_with_everything_open", function()
   eq(ns.UI.Panneau.rows[1].cells, ns.UI.Panneau.rows[1].cells)
 end)
 
+test("panel_has_settings_button", function()
+  local ns = setup()
+  stub.slash("/shammy")
+  local gear = ns.UI.Panneau.gear
+  ok(gear and gear:IsShown(), "petit bouton des reglages")
+  gear:GetScript("OnClick")(gear)
+  ok(ShammyPowerOptions:IsShown())
+end)
+
+test("no_addon_row_has_empty_cells_and_mp", function()
+  local ns = setup()
+  stub.slash("/shammy")
+  local P = ns.UI.Panneau
+  local r = row(P.Model(), "Drektar")
+  eq(r.addon, false)
+  ok(r.cells, "cases a remplir")
+  eq(r.cells.earth.id, 0)
+  local ui = P.rows[1]
+  eq(ui.who, "Drektar")
+  ok(ui.mp:IsShown(), "bouton MP")
+  eq(ui.cells.earth.icon:IsShown(), true, "case + visible")
+end)
+
+test("no_addon_choices_all_totems", function()
+  local ns = setup()
+  local c = ns.UI.Panneau.Choices("Drektar", "air")
+  eq(#c, 6, "tous les totems d'air")
+  eq(c[1].key, "windfury")
+  eq(c[1].taken, true, "Thrall pose deja Furie-des-vents")
+end)
+
+test("no_addon_pick_counts_in_coverage", function()
+  local ns = setup()
+  ns.UI.Panneau.Pick("Drektar", "air", 10627)
+  local by = {}
+  for _, item in ipairs(ns.UI.Panneau.Model().line) do by[item.key] = item end
+  eq(by.grace_of_air.covered, true)
+  eq(by.grace_of_air.by[1], "Drektar")
+end)
+
+test("mp_whispers_english_with_links", function()
+  local ns = setup()
+  ns.UI.Panneau.Pick("Drektar", "earth", 10408)
+  ns.UI.Panneau.Pick("Drektar", "air", 10627)
+  eq(ns.UI.Panneau.Whisper("Drektar"), true)
+  eq(#stub.whispers, 1)
+  local w = stub.whispers[1]
+  eq(w.chatType, "WHISPER")
+  eq(w.target, "Drektar")
+  ok(w.text:find("[Shammy Power]", 1, true))
+  ok(w.text:find("Hspell:66842", 1, true), "lien d'Appel des elements")
+  ok(w.text:find("Earth |cff71d5ff|Hspell:10408", 1, true), "lien du totem de terre")
+  ok(w.text:find("Hspell:10627", 1, true))
+  ok(not w.text:find("Fire", 1, true), "elements vides omis")
+  ok(#w.text <= 255)
+end)
+
+test("mp_nothing_chosen_no_whisper", function()
+  local ns = setup()
+  eq(ns.UI.Panneau.Whisper("Drektar"), false)
+  eq(#stub.whispers, 0)
+end)
+
+test("mp_long_message_split", function()
+  local ns = setup()
+  for id, sp in pairs(stub.spells) do sp.name = sp.name .. " with a very long localized name" end
+  for _, pick in ipairs({ { "earth", 10408 }, { "fire", 16387 }, { "water", 10497 }, { "air", 10627 } }) do
+    ns.UI.Panneau.Pick("Drektar", pick[1], pick[2])
+  end
+  ns.UI.Panneau.Whisper("Drektar")
+  ok(#stub.whispers >= 2, "decoupe en plusieurs messages")
+  for _, w in ipairs(stub.whispers) do ok(#w.text <= 255, "trop long : " .. #w.text) end
+end)
+
+test("mp_waits_combat", function()
+  local ns = setup()
+  ns.UI.Panneau.Pick("Drektar", "air", 10627)
+  stub.combat = true
+  ns.UI.Panneau.Whisper("Drektar")
+  eq(#stub.whispers, 0)
+  stub.combat = false
+  stub.fire("PLAYER_REGEN_ENABLED")
+  eq(#stub.whispers, 1)
+end)
+
+test("send_whispers_no_addon_members", function()
+  local ns = setup()
+  ns.UI.Panneau.Pick("Drektar", "air", 10627)
+  eq(ns.UI.Panneau.Send(), true)
+  eq(#stub.whispers, 1, "MP au chaman sans addon")
+  eq(stub.whispers[1].target, "Drektar")
+  eq(stub.countSent("C"), 3, "consigne aussi enregistree pour lui")
+  local r = row(ns.UI.Panneau.Model(), "Drektar")
+  eq(r.cells.air.id, 10627, "sa ligne garde ce qui a ete envoye")
+end)
+
+test("mp_only_if_allowed", function()
+  ShammyPowerDB = { welcomed = true }
+  stub.raid({ { name = "Thrall", class = "SHAMAN", subgroup = 1 }, { name = "Garrosh", class = "WARRIOR", subgroup = 1 } })
+  stub.class, stub.name = "WARRIOR", "Garrosh"
+  local ns = stub.load()
+  ns.UI.Panneau.Pick("Thrall", "air", 10627)
+  eq(ns.UI.Panneau.Whisper("Thrall"), false)
+  eq(#stub.whispers, 0)
+end)
+
 test("duplicate_cell_warned", function()
   local ns = setup()
   local m = ns.UI.Panneau.Model()
@@ -303,12 +409,7 @@ test("coverage_icons", function()
   eq(by.strength_of_earth.by[2], "Thrall")
 end)
 
-test("no_addon_row", function()
-  local ns = setup()
-  local r = row(ns.UI.Panneau.Model(), "Drektar")
-  eq(r.addon, false)
-  eq(r.cells, nil)
-end)
+
 
 test("differs_from_consigne", function()
   local ns = setup()
@@ -332,7 +433,7 @@ test("choices_sorted_known_and_taken", function()
   eq(c[2].key, "stoneskin")
   eq(c[2].taken, false)
   eq(c[2].id, 10408)
-  eq(#ns.UI.Panneau.Choices("Drektar", "earth"), 0, "sans addon : rien a choisir")
+  eq(#ns.UI.Panneau.Choices("Drektar", "earth"), 5, "sans addon : tous les totems de terre (choix de Flo)")
 end)
 
 test("pick_changes_draft", function()
@@ -358,7 +459,7 @@ test("send_sends_displayed_state", function()
   local ns = setup()
   ns.UI.Panneau.Pick("Rehgar", "earth", 10408)
   eq(ns.UI.Panneau.Send(), true)
-  eq(stub.countSent("C"), 2, "une ligne par chaman qui a l'addon")
+  eq(stub.countSent("C"), 2, "une ligne par chaman qui a l'addon (Drektar n'a rien de choisi)")
   eq(ns.Comm.consignes.elements.data.Rehgar.earth, 10408)
   eq(ns.Comm.consignes.elements.data.Thrall.air, 10614)
   eq(ns.Comm.consignes.elements.data.Drektar, nil)
@@ -389,7 +490,7 @@ test("panel_renders_rows_and_flyout", function()
   local P = ns.UI.Panneau
   eq(#P.rows, 3)
   eq(P.rows[1].name:GetText(), "Drektar")
-  ok(P.rows[1].noAddon:IsShown())
+  ok(P.rows[1].mp:IsShown())
   local cell = P.rows[2].cells.earth
   eq(cell.icon.state, "dup")
   cell.icon:GetScript("OnClick")(cell.icon)

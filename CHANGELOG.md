@@ -1,3 +1,16 @@
+## 0.1.4-beta
+
+- Réglages refaits : tous les choix en boutons (thème, couleur d'accent, taille, opacité, bordure, durée, bandeau, noms), plus de curseurs ni de listes. Même chose sur l'écran d'accueil.
+- Couleur d'accent « Auto » par défaut : celle d'EllesmereUI s'il en donne une, sinon la couleur de classe du chaman ; « Personnalisée… » ouvre le sélecteur de couleur.
+- Bouton « Réglages » dans la fenêtre /shammy ; les réglages s'ouvrent à côté du panneau et passent devant (plus de fenêtres mélangées).
+- Chamans sans addon : on choisit leurs totems (tous ceux de l'élément) et on leur envoie un message privé (bouton « MP », et automatiquement avec « Envoyer aux chamans »). Message en anglais, avec les liens des sorts.
+- Couverture : un tiret sous les totems que personne ne pose. Portrait découpé en rond.
+
+- Settings: every choice is now a button row. Accent color "Auto" (EllesmereUI's color, otherwise the shaman class color) or "Custom…".
+- "Settings" button in the /shammy window; settings open next to the panel.
+- Shamans without the addon: pick their totems and whisper them (MP button, and automatically with "Send to shamans"), in English with spell links.
+- Coverage: a dash under totems nobody places. Round portrait.
+
 ## 0.1.3-beta
 
 - Thème EllesmereUI : passe par les fonctions d'habillage d'EllesmereUI, donc suit exactement tes réglages d'habillage (couleurs, bordures, polices, icônes). Si l'habillage de Shammy Power est coupé dans EllesmereUI, un message le dit. Quitter ce thème demande un /reload.
