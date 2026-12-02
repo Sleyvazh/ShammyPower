@@ -227,11 +227,13 @@ end
 
 -- Fenêtre déplaçable : portrait et cadre du jeu (Forever), ou cadre dessiné. Fermée par Échap.
 -- frame.holder : zone de contenu, placée sous la barre de titre (ou sous le portrait).
-function Themes.NewWindow(name, title, width, height)
+-- strata : « HIGH » pour le panneau, « DIALOG » (défaut) pour les réglages et l'accueil, qui passent devant.
+function Themes.NewWindow(name, title, width, height, strata)
   local frame = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
   frame:SetSize(width, height)
   frame:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
-  frame:SetFrameStrata("DIALOG")
+  frame:SetFrameStrata(strata or "DIALOG")
+  frame:SetToplevel(true)
   frame:SetClampedToScreen(true)
   frame:EnableMouse(true)
   frame:SetMovable(true)
@@ -252,9 +254,22 @@ function Themes.NewWindow(name, title, width, height)
     if type(modern.CloseButton) == "table" then
       modern.CloseButton:SetScript("OnClick", function() frame:Hide() end)
     end
-    local good = modern.SetPortraitToAsset and pcall(modern.SetPortraitToAsset, modern, SHAMAN_ICON)
-    if not good and type(modern.PortraitContainer) == "table" and modern.PortraitContainer.portrait then
-      modern.PortraitContainer.portrait:SetTexture(SHAMAN_ICON)
+    -- Portrait : l'icône de classe, découpée en rond (sinon les coins carrés dépassent de l'anneau).
+    local portrait = type(modern.PortraitContainer) == "table" and modern.PortraitContainer.portrait
+    if type(portrait) == "table" then
+      portrait:SetTexture(SHAMAN_ICON)
+      portrait:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+      if modern.CreateMaskTexture and portrait.AddMaskTexture then
+        local good, mask = pcall(modern.CreateMaskTexture, modern)
+        if good and mask then
+          mask:SetAllPoints(portrait)
+          mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+          portrait:AddMaskTexture(mask)
+          portrait.roundMask = mask
+        end
+      end
+    elseif modern.SetPortraitToAsset then
+      pcall(modern.SetPortraitToAsset, modern, SHAMAN_ICON)
     end
     frame.modern = modern
   end

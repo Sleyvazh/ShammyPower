@@ -99,7 +99,7 @@ test("window_uses_portrait_frame_in_forever", function()
   ok(f.modern, "cadre a portrait du jeu")
   eq(f.modern:IsShown(), true)
   eq(f.modern.titleText, "Shammy Power · Apparence")
-  eq(f.modern.portraitAsset, "Interface\\Icons\\ClassIcon_Shaman")
+  eq(f.modern.PortraitContainer.portrait:GetTexture(), "Interface\\Icons\\ClassIcon_Shaman")
   eq(f.title:IsShown(), false)
   eq(f.close:IsShown(), false)
   eq(f.backdrop, nil)
@@ -108,6 +108,14 @@ test("window_uses_portrait_frame_in_forever", function()
   eq(f.title:IsShown(), true)
   eq(f.close:IsShown(), true)
   ok(f.backdrop, "cadre dessine par l'addon")
+end)
+
+test("portrait_is_round", function()
+  ShammyPowerDB = { welcomed = true }
+  stub.load()
+  stub.slash("/shammy options")
+  local portrait = ShammyPowerOptions.modern.PortraitContainer.portrait
+  ok(portrait.roundMask, "masque rond sur le portrait")
 end)
 
 test("content_moves_below_portrait", function()

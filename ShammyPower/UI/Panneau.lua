@@ -312,7 +312,7 @@ function P.Render()
     c.icon:SetPoint("TOP", holder, "TOPLEFT", LEFT + (i - 0.5) * step, y)
     c.icon.tip, c.icon.tipColor = item.covered and table.concat(item.by, ", ") or nil, "info"
     if #item.by == 0 then
-      c.label:SetText(L("NOBODY"))
+      c.label:SetText("—")
       Themes.Text(c.label, true)
       c.label:SetAlpha(0.6)
     elseif #item.by == 1 then
@@ -365,7 +365,7 @@ function P.Render()
 end
 
 local function build()
-  local frame = Themes.NewWindow("ShammyPowerPanel", "Shammy Power", WIDTH, 300)
+  local frame = Themes.NewWindow("ShammyPowerPanel", "Shammy Power", WIDTH, 300, "HIGH")
   P.frame = frame
   local holder = frame.holder
   P.tabs, P.headers, P.cover, P.bottomTabs = {}, {}, {}, {}

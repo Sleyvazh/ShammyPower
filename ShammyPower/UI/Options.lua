@@ -204,15 +204,29 @@ local function optionsFrame()
   return frame
 end
 
+-- Ouvre les réglages à côté du panneau s'il est affiché, au centre sinon : jamais l'un sur l'autre.
+local function place(frame)
+  local panel = ShammyPowerPanel
+  frame:ClearAllPoints()
+  if panel and panel:IsShown() then
+    frame:SetPoint("TOPLEFT", panel, "TOPRIGHT", 12, 0)
+  else
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+  end
+end
+
 function UI.Options.Toggle()
   Themes.WarnEUI()
   local frame = optionsFrame()
-  if frame:IsShown() then frame:Hide() else frame:Show() end
+  if frame:IsShown() then return frame:Hide() end
+  place(frame)
+  frame:Show()
 end
 ns.Slash("options", UI.Options.Toggle)
 
 function UI.Options.Open()
   local frame = optionsFrame()
+  place(frame)
   frame:Show()
 end
 

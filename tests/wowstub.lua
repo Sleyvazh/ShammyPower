@@ -67,6 +67,9 @@ function Frame:GetTexture() return self.texture end
 function Frame:SetDesaturated(v) self.desaturated = v and true or false end
 function Frame:IsDesaturated() return self.desaturated end
 function Frame:GetFrameLevel() return self.level or 1 end
+function Frame:SetFrameStrata(st) self.strata = st end
+function Frame:GetFrameStrata() return self.strata or "MEDIUM" end
+function Frame:SetToplevel(v) self.toplevel = v end
 function Frame:SetFrameLevel(l) self.level = l end
 function Frame:SetAtlas(a) self.atlas = a end
 function Frame:GetFontString() return self.fontString end
@@ -78,6 +81,9 @@ function Frame:LockHighlight() self.highlightLocked = true end
 function Frame:UnlockHighlight() self.highlightLocked = false end
 function Frame:SetShown(v) if v then self:Show() else self:Hide() end end
 function Frame:SetBackdrop(b) self.backdrop = b end
+function Frame:CreateMaskTexture() local m = CreateFrame("Texture", nil, self); m.isMask = true; return m end
+function Frame:AddMaskTexture(m) self.masks = self.masks or {}; table.insert(self.masks, m) end
+function Frame:RemoveMaskTexture(m) end
 function Frame:EnableMouse(v) self.mouse = v and true or false end
 function Frame:IsMouseEnabled() return self.mouse end
 local function child(kind)
