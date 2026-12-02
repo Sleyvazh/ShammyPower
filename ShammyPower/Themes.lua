@@ -12,6 +12,8 @@ ns.Themes = Themes
 ns.UI = ns.UI or {}
 
 local WHITE = "Interface\\Buttons\\WHITE8x8"
+local skin            -- table S reçue d'EllesmereUI, si l'habillage de Shammy Power y est activé
+local skinUsed = false -- une primitive d'EllesmereUI a été appliquée pendant cette session
 local SHAMAN_ICON = "Interface\\Icons\\ClassIcon_Shaman"
 local ICON_FRAME_ATLAS = "UI-HUD-ActionBar-IconFrame"
 
@@ -136,14 +138,32 @@ function Themes.Set(key, value)
     return
   end
   if ns.db[key] == value then return end
+  local leavingEUI = key == "theme" and skinUsed and Themes.Current() == "ellesmere"
   ns.db[key] = value
+  if leavingEUI then ns.Print(ns.L("EUI_RELOAD")) end
   Themes.Restyle()
   for i = 1, #callbacks do callbacks[i]() end
 end
 
+-- EllesmereUI ---------------------------------------------------------------
+-- Le thème « ellesmere » passe par les primitives d'habillage d'EllesmereUI (API d'habillage v4) :
+-- l'apparence suit exactement les réglages d'habillage choisis par le joueur dans EllesmereUI.
+-- Une primitive ne s'applique qu'une fois par objet ; revenir à un autre thème demande un /reload.
+local skinned = {}    -- skinned[objet] = true quand une primitive a été appliquée
+local registered = false
+
+function Themes.EUIActive() return Themes.Current() == "ellesmere" and skin ~= nil end
+
+local function euiApply(name, target, ...)
+  if not target or skinned[target] then return end
+  skinned[target] = true
+  skinUsed = true
+  local fn = skin and skin[name]
+  if type(fn) == "function" then pcall(fn, target, ...) end
+end
+
 -- Fenêtres et cadres ---------------------------------------------------------------
 local frames, buttons = {}, {}
-local skin -- primitives d'habillage d'EllesmereUI, si elles nous sont données
 
 -- Le contenu va dans frame.body, au-dessus de l'habillage (frame.modern).
 local function addBody(frame)
@@ -161,6 +181,25 @@ end
 
 function Themes.StyleFrame(frame)
   local t = Themes.Get()
+  if Themes.EUIActive() then
+    if frame.modern then frame.modern:Hide() end
+    if frame.SetBackdrop then frame:SetBackdrop(nil) end
+    euiApply(frame.isWindow and "Shell" or "Panel", frame)
+    if frame.title then
+      frame.title:Show()
+      euiApply("Font", frame.title)
+    end
+    if frame.close then
+      frame.close:Show()
+      euiApply("CloseButton", frame.close)
+    end
+    if frame.holder then
+      frame.holder:ClearAllPoints()
+      frame.holder:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -Themes.Top(frame))
+      if frame.Relayout then frame.Relayout() end
+    end
+    return
+  end
   local modern = t.modern and frame.modern ~= nil
   if frame.modern then frame.modern:SetShown(modern) end
   if frame.SetBackdrop then
@@ -184,7 +223,6 @@ function Themes.StyleFrame(frame)
     frame.holder:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -Themes.Top(frame))
     if frame.Relayout then frame.Relayout() end
   end
-  if t.key == "ellesmere" and skin and skin.Panel then pcall(skin.Panel, frame) end
 end
 
 -- Fenêtre déplaçable : portrait et cadre du jeu (Forever), ou cadre dessiné. Fermée par Échap.
@@ -197,6 +235,7 @@ function Themes.NewWindow(name, title, width, height)
   frame:SetClampedToScreen(true)
   frame:EnableMouse(true)
   frame:SetMovable(true)
+  frame.isWindow = true
   local function startMove() frame:StartMoving() end
   local function stopMove() frame:StopMovingOrSizing() end
   frame:RegisterForDrag("LeftButton")
@@ -275,6 +314,17 @@ end
 -- kind = "action" (bouton rouge du jeu en Forever) ou "flat" (onglets, choix, cartes).
 function Themes.StyleButton(button)
   local t = Themes.Get()
+  if Themes.EUIActive() then
+    for _, key in ipairs({ "Left", "Middle", "Right" }) do
+      local r = piece(button, key)
+      if r then r:Hide() end
+    end
+    button.bg:Hide()
+    if button.SetBackdrop then button:SetBackdrop(nil) end
+    euiApply("Button", button)
+    if button.selected then button.label:SetTextColor(unpack(Themes.Accent())) else button.label:SetTextColor(1, 1, 1, 1) end
+    return
+  end
   local useTemplate = t.modern and button.kind == "action" and piece(button, "Left") ~= nil
   for _, key in ipairs({ "Left", "Middle", "Right" }) do
     local r = piece(button, key)
@@ -405,6 +455,21 @@ function Themes.StyleIcon(icon, element, size)
   end
 
   local color = element and Themes.ELEMENT_COLORS[element]
+  if Themes.EUIActive() then
+    euiApply("SquareIcon", icon.tex, icon)
+    icon.frameTex:Hide()
+    icon.elbar:Hide()
+    local edge = STATE_COLORS[icon.state or ""]
+    if icon.SetBackdrop then
+      if edge then
+        icon:SetBackdrop({ edgeFile = WHITE, edgeSize = 2 })
+        icon:SetBackdropBorderColor(unpack(edge))
+      else
+        icon:SetBackdrop(nil)
+      end
+    end
+    return
+  end
   local atlasFrame = t.modern and shape ~= "ronde" and hasAtlas(ICON_FRAME_ATLAS)
   if atlasFrame then icon.frameTex:SetAtlas(ICON_FRAME_ATLAS) end
   icon.frameTex:SetShown(atlasFrame and true or false)
@@ -432,6 +497,7 @@ end
 -- Textes ---------------------------------------------------------------
 function Themes.Text(fontString, sub)
   local t = Themes.Get()
+  if Themes.EUIActive() then euiApply("Font", fontString) end
   fontString:SetTextColor(unpack(sub and t.sub or t.text))
 end
 
@@ -454,12 +520,25 @@ ns.Slash("diag", function()
   end
 end)
 
+local function registerSkin()
+  if registered or not hasEllesmere() or type(EllesmereUI.RegisterSkin) ~= "function" then return end
+  registered = true
+  pcall(EllesmereUI.RegisterSkin, "ShammyPower", function(S)
+    skin = S
+    if ns.db then Themes.Restyle() end
+  end)
+end
+registerSkin()
+
+-- Thème EllesmereUI choisi, mais habillage de Shammy Power coupé dans EllesmereUI : on le dit une fois.
+local warned = false
+function Themes.WarnEUI()
+  if warned or Themes.Current() ~= "ellesmere" or skin then return end
+  warned = true
+  ns.Print(ns.L("EUI_OFF"))
+end
+
 ns.OnReady(function()
-  if hasEllesmere() and type(EllesmereUI.RegisterSkin) == "function" then
-    pcall(EllesmereUI.RegisterSkin, "ShammyPower", function(S)
-      skin = S
-      Themes.Restyle()
-    end)
-  end
+  registerSkin()
   Themes.Restyle()
 end)

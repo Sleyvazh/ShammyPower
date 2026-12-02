@@ -1,3 +1,9 @@
+## 0.1.3-beta
+
+- Thème EllesmereUI : passe par les fonctions d'habillage d'EllesmereUI, donc suit exactement tes réglages d'habillage (couleurs, bordures, polices, icônes). Si l'habillage de Shammy Power est coupé dans EllesmereUI, un message le dit. Quitter ce thème demande un /reload.
+
+- EllesmereUI theme: uses EllesmereUI's own skinning functions, so it follows your skin settings exactly. A message tells you if Shammy Power's skinning is off in EllesmereUI. Leaving this theme needs a /reload.
+
 ## 0.1.2-beta
 
 - Réglages : « Bordure des icônes » et « Durée restante » en listes déroulantes.

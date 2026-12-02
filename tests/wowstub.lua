@@ -393,3 +393,29 @@ Settings = {
   end,
   RegisterAddOnCategory = function(cat) stub.settingsRegistered = cat end,
 }
+
+-- Faux EllesmereUI : enregistre les appels aux primitives d'habillage.
+function stub.fakeEUI(opts)
+  opts = opts or {}
+  local calls = {}
+  local S = {}
+  for _, name in ipairs({ "SquareIcon", "ItemButton", "Shell", "Panel", "Tab", "Checkbox", "Button", "EditBox", "ScrollBar", "CloseButton", "Font" }) do
+    S[name] = function(target, ...)
+      calls[name] = calls[name] or {}
+      table.insert(calls[name], target)
+    end
+  end
+  EllesmereUI = { RegisterSkin = function(id, fn)
+    stub.euiSkinId = id
+    if opts.skinning ~= false then fn(S) end
+  end }
+  stub.eui = calls
+  return calls
+end
+function stub.euiCount(name, target)
+  local n = 0
+  for _, t in ipairs((stub.eui or {})[name] or {}) do
+    if target == nil or t == target then n = n + 1 end
+  end
+  return n
+end
