@@ -4,12 +4,15 @@ local _, ns = ...
 local Themes, L = ns.Themes, ns.L
 local UI = ns.UI
 
-local WIDTH = 440
-local LABEL_X, CONTROL_X = 16, 150
+local WIDTH = 460
+local LABEL_X, CONTROL_X = 16, 168
 
 local function label(parent, text, y)
   local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   fs:SetPoint("TOPLEFT", parent, "TOPLEFT", LABEL_X, y)
+  fs:SetWidth(CONTROL_X - LABEL_X - 6)
+  fs:SetJustifyH("LEFT")
+  fs:SetWordWrap(false)
   fs:SetText(text)
   return fs
 end
@@ -20,17 +23,18 @@ local GAP_X = 3
 
 -- Construit les réglages dans parent (la zone de contenu d'une fenêtre), à partir de y.
 -- Renvoie { controls, bottom, Refresh }.
-function UI.BuildSettings(parent, y)
-  local settings = { controls = {}, labels = {} }
+function UI.BuildSettings(parent, top)
+  local settings = { controls = {}, labels = {}, entries = {} }
+  local y = top
 
   local function row(key, text, choices, isSelected, onPick)
-    local fs = label(parent, text, y - 4)
+    local fs = label(parent, text, 0)
     settings.labels[#settings.labels + 1] = fs
-    local control = { buttons = {} }
-    local width = (ROW_W - (#choices - 1) * GAP_X) / #choices
+    local control = { buttons = {}, fs = fs, width = (ROW_W - (#choices - 1) * GAP_X) / #choices }
+    settings.entries[#settings.entries + 1] = { row = control }
+    local width = control.width
     for i, choice in ipairs(choices) do
       local b = Themes.NewButton(parent, choice.text, width, 22, "flat")
-      b:SetPoint("TOPLEFT", parent, "TOPLEFT", CONTROL_X + (i - 1) * (width + GAP_X), y)
       b.value = choice.value
       b:SetScript("OnClick", function() onPick(choice.value, b) end)
       control.buttons[i] = b
@@ -42,7 +46,6 @@ function UI.BuildSettings(parent, y)
       end
     end
     settings.controls[key] = control
-    y = y - 28
     return control
   end
 
@@ -93,12 +96,12 @@ function UI.BuildSettings(parent, y)
   accent.swatch:SetSize(10, 10)
   accent.swatch:SetPoint("RIGHT", accent.buttons[1].label, "LEFT", -5, 0)
   accent.swatch:SetTexture("Interface\\Buttons\\WHITE8x8")
+  -- Explication sur EllesmereUI : seulement quand ce thème est choisi.
   settings.hint = parent:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  settings.hint:SetPoint("TOPLEFT", parent, "TOPLEFT", CONTROL_X, y + 4)
   settings.hint:SetWidth(ROW_W)
   settings.hint:SetJustifyH("LEFT")
   settings.hint:SetText(L("ACCENT_HINT"))
-  y = y - 14
+  settings.entries[#settings.entries + 1] = { hint = settings.hint }
 
   numeric("iconSize", L("OPT_ICON_SIZE"), { 30, 38, 46 }, { L("SIZE_S"), L("SIZE_M"), L("SIZE_L") })
   numeric("alphaOOC", L("OPT_ALPHA"), { 1, 0.75, 0.5 }, { "100 %", "75 %", "50 %" })
@@ -107,12 +110,43 @@ function UI.BuildSettings(parent, y)
   simple("locked", L("OPT_LOCK"), "LOCK_", { false, true })
   simple("labels", L("OPT_LABELS"), "LABELS_", { false, true })
 
-  settings.bottom = y
+  -- Place les rangées les unes sous les autres ; une ligne cachée ne laisse pas de trou.
+  function settings.Layout()
+    local yy = top
+    for _, entry in ipairs(settings.entries) do
+      if entry.row then
+        local c = entry.row
+        c.fs:ClearAllPoints()
+        c.fs:SetPoint("TOPLEFT", parent, "TOPLEFT", LABEL_X, yy - 4)
+        for i, b in ipairs(c.buttons) do
+          b:ClearAllPoints()
+          b:SetPoint("TOPLEFT", parent, "TOPLEFT", CONTROL_X + (i - 1) * (c.width + GAP_X), yy)
+        end
+        yy = yy - 28
+      else
+        local hint = entry.hint
+        local shown = Themes.Current() == "ellesmere"
+        hint:SetShown(shown)
+        if shown then
+          hint:ClearAllPoints()
+          hint:SetPoint("TOPLEFT", parent, "TOPLEFT", CONTROL_X, yy + 4)
+          -- Deux lignes possibles : la rangée suivante part dessous.
+          local h = hint.GetStringHeight and hint:GetStringHeight() or 26
+          if type(h) ~= "number" or h <= 0 then h = 26 end
+          yy = yy - math.ceil(h) - 6
+        end
+      end
+    end
+    settings.bottom = yy
+    if settings.onLayout then settings.onLayout() end
+  end
+
   function settings.Refresh()
     for _, fs in ipairs(settings.labels) do Themes.Text(fs) end
     Themes.Text(settings.hint, true)
     for _, control in pairs(settings.controls) do control.Refresh() end
     accent.swatch:SetVertexColor(unpack(Themes.Accent()))
+    settings.Layout()
   end
   Themes.OnChange(settings.Refresh)
   settings.Refresh()
@@ -126,6 +160,7 @@ local function optionsFrame()
   local frame = Themes.NewWindow("ShammyPowerOptions", L("OPTIONS_TITLE"), WIDTH, 100)
   UI.Options.settings = UI.BuildSettings(frame.holder, -2)
   function frame.Relayout() frame:SetHeight(Themes.Top(frame) - UI.Options.settings.bottom + 12) end
+  UI.Options.settings.onLayout = frame.Relayout
   frame.Relayout()
   UI.Options.frame = frame
   return frame
@@ -195,9 +230,13 @@ function UI.Welcome.Show()
     hint:SetText(L("WELCOME_HINT"))
     UI.Welcome.settings = UI.BuildSettings(holder, -38)
     local validate = Themes.NewButton(holder, L("WELCOME_OK"), 120, 24)
-    validate:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -LABEL_X, UI.Welcome.settings.bottom - 4)
     validate:SetScript("OnClick", UI.Welcome.Validate)
-    function frame.Relayout() frame:SetHeight(Themes.Top(frame) - UI.Welcome.settings.bottom + 42) end
+    function frame.Relayout()
+      validate:ClearAllPoints()
+      validate:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -LABEL_X, UI.Welcome.settings.bottom - 4)
+      frame:SetHeight(Themes.Top(frame) - UI.Welcome.settings.bottom + 42)
+    end
+    UI.Welcome.settings.onLayout = frame.Relayout
     frame.Relayout()
     -- Fermer par la croix ou Échap vaut validation : l'accueil ne revient pas.
     frame:SetScript("OnHide", function() ns.db.welcomed = true end)

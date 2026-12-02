@@ -49,8 +49,14 @@ function Frame:SetPoint(...) if guard(self, "SetPoint") then return end; self.po
 function Frame:ClearAllPoints() if guard(self, "ClearAllPoints") then return end; self.points = {} end
 function Frame:GetPoint(i) local p = self.points[i or 1]; if p then return unpack(p) end end
 function Frame:GetNumPoints() return #self.points end
-function Frame:SetSize(w, h) self.width, self.height = w, h end
-function Frame:SetWidth(w) self.width = w end
+function Frame:SetSize(w, h)
+  self.width, self.height = w, h
+  if self.scripts.OnSizeChanged then self.scripts.OnSizeChanged(self, w, h) end
+end
+function Frame:SetWidth(w)
+  self.width = w
+  if self.scripts.OnSizeChanged then self.scripts.OnSizeChanged(self, w, self.height) end
+end
 function Frame:SetHeight(h) self.height = h end
 function Frame:GetWidth() return self.width or 0 end
 function Frame:GetHeight() return self.height or 0 end
@@ -59,6 +65,14 @@ function Frame:SetAttribute(k, v) if guard(self, "SetAttribute") then return end
 function Frame:GetAttribute(k) return self.attributes[k] end
 function Frame:SetText(t) self.text = t end
 function Frame:GetText() return self.text end
+-- Hauteur approximative d'un texte : 13 px par ligne, 6 px par caractere, coupe a la largeur.
+function Frame:GetStringHeight()
+  local w = self.width or 0
+  local len = #(self.text or "")
+  if w <= 0 or self.noWrap then return 13 end
+  return 13 * math.max(1, math.ceil(len * 6 / w))
+end
+function Frame:SetWordWrap(v) self.noWrap = not v end
 function Frame:GetName() return self.name end
 function Frame:GetParent() return self.parent end
 function Frame:GetObjectType() return self.objectType end

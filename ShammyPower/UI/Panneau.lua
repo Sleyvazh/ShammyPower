@@ -205,7 +205,7 @@ end
 
 -- Affichage ---------------------------------------------------------------
 -- Tailles fixes : une ligne par chaman de hauteur constante, rien ne bouge selon les noms.
-local WIDTH, LEFT, NAME_W, ICON, HEAD, MP_W = 440, 12, 104, 34, 16, 34
+local WIDTH, LEFT, NAME_W, ICON, HEAD, MP_W = 440, 12, 104, 34, 22, 34
 local CELL_W = (WIDTH - 2 * LEFT - NAME_W - MP_W) / 4
 local COVER_ICON, LABEL_H, FLY_ICON = 28, 13, 30
 
@@ -452,11 +452,14 @@ end
 local function build()
   local frame = Themes.NewWindow("ShammyPowerPanel", "Shammy Power", WIDTH, 300, "HIGH")
   P.frame = frame
+  frame.topExtra = 26
+  Themes.StyleFrame(frame)
   local holder = frame.holder
   P.tabs, P.headers, P.cover, P.bottomTabs = {}, {}, {}, {}
   for i, set in ipairs(Data.SETS) do
     local tab = Themes.NewButton(frame.body, L("SET_" .. set), 76, 18, "flat")
-    tab:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -34 - (3 - i) * 80, -10)
+    -- Thèmes dessinés : une rangée d'onglets sous la barre de titre.
+    tab:SetPoint("TOPLEFT", frame, "TOPLEFT", LEFT + (i - 1) * 80, -32)
     tab:SetScript("OnClick", function() P.SetSet(set) end)
     P.tabs[set] = tab
   end
@@ -485,8 +488,9 @@ local function build()
     P.headers[i] = header
   end
   -- Petit bouton des réglages, en haut à droite.
-  P.gear = Themes.NewButton(frame.body, L("SETTINGS"), 72, 18, "flat")
-  P.gear:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -32, -32)
+  -- Dans la colonne des noms de la ligne d'en-tête : ne recouvre ni le titre ni les en-têtes.
+  P.gear = Themes.NewButton(holder, L("SETTINGS"), NAME_W - 8, 18, "flat")
+  P.gear:SetPoint("TOPLEFT", holder, "TOPLEFT", LEFT, 0)
   P.gear:SetScript("OnClick", function() ns.UI.Options.Open() end)
   P.empty = holder:CreateFontString(nil, "OVERLAY", "GameFontDisable")
   P.empty:SetPoint("TOPLEFT", holder, "TOPLEFT", LEFT, -HEAD - 12)

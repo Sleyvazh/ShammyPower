@@ -1,3 +1,11 @@
+## 0.1.5-beta
+
+- Textes coupés corrigés : dans les thèmes Vanilla, Élémentaire et EllesmereUI, les onglets du panneau ont leur propre rangée sous le titre ; le bouton « Réglages » est dans la colonne des noms ; aucun libellé ne déborde de son bouton ni ne passe à la ligne.
+- Réglages : l'explication de la couleur « Auto » n'apparaît qu'avec le thème EllesmereUI, et les rangées suivantes se placent dessous.
+
+- Clipped texts fixed (tabs on their own row in drawn themes, Settings button in the name column, labels bounded).
+- Settings: the "Auto" accent explanation only shows with the EllesmereUI theme.
+
 ## 0.1.4-beta
 
 - Réglages refaits : tous les choix en boutons (thème, couleur d'accent, taille, opacité, bordure, durée, bandeau, noms), plus de curseurs ni de listes. Même chose sur l'écran d'accueil.

@@ -266,6 +266,63 @@ test("rows_aligned_same_width", function()
   eq(total("locked"), total("border"))
 end)
 
+test("accent_hint_only_with_ellesmere_theme", function()
+  EllesmereUI = {}
+  ShammyPowerDB = { welcomed = true }
+  local ns = stub.load()
+  stub.slash("/shammy options")
+  local st = ns.UI.Options.settings
+  eq(st.hint:IsShown(), false, "cachee avec Forever")
+  local _, _, _, _, yHidden = st.controls.iconSize.buttons[1]:GetPoint(1)
+  local hHidden = ShammyPowerOptions:GetHeight()
+  ns.Themes.Set("theme", "ellesmere")
+  eq(st.hint:IsShown(), true, "affichee avec EllesmereUI")
+  local _, _, _, _, yShown = st.controls.iconSize.buttons[1]:GetPoint(1)
+  ok(yShown < yHidden, "les rangees suivantes descendent")
+  ok(ShammyPowerOptions:GetHeight() > hHidden, "la fenetre grandit")
+  ns.Themes.Set("theme", "vanilla")
+  eq(st.hint:IsShown(), false)
+  local _, _, _, _, yBack = st.controls.iconSize.buttons[1]:GetPoint(1)
+  eq(yBack, yHidden, "et remontent")
+end)
+
+test("accent_hint_never_overlaps_next_row", function()
+  EllesmereUI = {}
+  ShammyPowerDB = { welcomed = true, theme = "ellesmere" }
+  local ns = stub.load()
+  stub.slash("/shammy options")
+  local st = ns.UI.Options.settings
+  local _, _, _, _, hintY = st.hint:GetPoint(1)
+  local _, _, _, _, nextY = st.controls.iconSize.buttons[1]:GetPoint(1)
+  local bottom = hintY - st.hint:GetStringHeight()
+  ok(nextY <= bottom - 2, "la ligne suivante commence sous l'explication : " .. nextY .. " / " .. bottom)
+end)
+
+test("labels_never_wrap", function()
+  ShammyPowerDB = { welcomed = true }
+  local ns = stub.load()
+  stub.slash("/shammy options")
+  for _, fs in ipairs(ns.UI.Options.settings.labels) do
+    eq(fs.noWrap, true, "libelle sur une ligne")
+    ok((fs.width or 0) > 0, "largeur bornee")
+  end
+  for _, c in pairs(ns.UI.Options.settings.controls) do
+    for _, b in ipairs(c.buttons) do
+      eq(b.label.noWrap, true)
+      ok((b.label.width or 0) > 0 and b.label.width <= b:GetWidth(), "texte borne au bouton")
+    end
+  end
+end)
+
+test("button_label_follows_resize", function()
+  local ns = stub.load()
+  local b = ns.Themes.NewButton(UIParent, "Elements", 56, 16, "flat")
+  b:SetWidth(120)
+  eq(b.label.width, 112)
+  b:SetSize(40, 16)
+  eq(b.label.width, 32)
+end)
+
 test("accent_auto_class_color", function()
   local ns = stub.load()
   eq(ns.db.accentMode, "auto")

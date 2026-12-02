@@ -293,6 +293,7 @@ local function build()
   end
   B.status = body:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   B.status:SetJustifyH("CENTER")
+  B.status:SetWordWrap(false)
 
   B.flyout = CreateFrame("Frame", "ShammyPowerBandeauFlyout", body, "BackdropTemplate")
   B.flyout:SetFrameStrata("DIALOG")

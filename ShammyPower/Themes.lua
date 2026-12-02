@@ -150,9 +150,10 @@ function Themes.Accent()
 end
 
 -- Distance entre le haut d'une fenêtre et son contenu (le portrait du thème Forever prend de la place).
+-- frame.topExtra : place réservée sous la barre de titre dans les thèmes dessinés (onglets du panneau).
 function Themes.Top(frame)
-  if Themes.Get().modern and frame and frame.modern then return 64 end
-  return 36
+  if Themes.Get().modern and frame and frame.modern and not Themes.EUIActive() then return 64 end
+  return 36 + (frame and frame.topExtra or 0)
 end
 
 -- Réglages ---------------------------------------------------------------
@@ -325,6 +326,9 @@ function Themes.NewWindow(name, title, width, height, strata)
   local body = addBody(frame)
   frame.title = body:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   frame.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -12)
+  frame.title:SetWidth(width - 50)
+  frame.title:SetJustifyH("LEFT")
+  frame.title:SetWordWrap(false)
   frame.close = CreateFrame("Button", nil, body, "UIPanelCloseButton")
   frame.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
   frame.close:SetScript("OnClick", function() frame:Hide() end)
@@ -437,6 +441,13 @@ function Themes.AdoptButton(button, text, kind)
     button.label = fs
   end
   if text then button.label:SetText(text) end
+  -- Texte borné au bouton, sur une ligne : jamais de débordement.
+  if button.label.SetWordWrap then
+    button.label:SetWordWrap(false)
+    button.label:SetWidth(math.max(10, (button:GetWidth() or 0) - 8))
+    local label = button.label
+    button:HookScript("OnSizeChanged", function(_, w) label:SetWidth(math.max(10, (w or 0) - 8)) end)
+  end
   if not button.hl and not piece(button, "Left") then
     button.hl = button:CreateTexture(nil, "HIGHLIGHT")
     button.hl:SetAllPoints(button)
