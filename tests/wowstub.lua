@@ -343,3 +343,53 @@ function stub.chat(text)
   end
   return false
 end
+
+-- Talents façon client moderne (C_Traits), arbre unique avec les trois spécialisations côte à côte.
+stub.talents = {
+  { node = 101, x = 1200, y = 1500, rank = 3, max = 3, entry = 1101, def = 2101, spell = 16038, name = "Call of Flame" },
+  { node = 201, x = 6000, y = 1500, rank = 0, max = 2, entry = 1201, def = 2201, spell = 16258, name = "Guardian Totems" },
+  { node = 301, x = 10800, y = 3000, rank = 5, max = 5, entry = 1301, def = 2301, spell = 16187, name = "Restorative Totems" },
+}
+for _, t in ipairs(stub.talents) do stub.spells[t.spell] = { name = t.name, icon = 1 } end
+C_ClassTalents = { GetActiveConfigID = function() return 77 end }
+C_Traits = {
+  GetConfigInfo = function(id) if id == 77 then return { ID = 77, treeIDs = { 5 }, name = "Shaman" } end end,
+  GetTreeNodes = function(tree)
+    local list = {}
+    for _, t in ipairs(stub.talents) do list[#list + 1] = t.node end
+    return list
+  end,
+  GetNodeInfo = function(_, node)
+    for _, t in ipairs(stub.talents) do
+      if t.node == node then
+        return { ID = node, posX = t.x, posY = t.y, currentRank = t.rank, activeRank = t.rank, maxRanks = t.max,
+          entryIDs = { t.entry }, activeEntry = { entryID = t.entry, rank = t.rank } }
+      end
+    end
+  end,
+  GetEntryInfo = function(_, entry)
+    for _, t in ipairs(stub.talents) do
+      if t.entry == entry then return { definitionID = t.def, maxRanks = t.max } end
+    end
+  end,
+  GetDefinitionInfo = function(def)
+    for _, t in ipairs(stub.talents) do
+      if t.def == def then return { spellID = t.spell } end
+    end
+  end,
+}
+function IsPlayerSpell(id)
+  for _, t in ipairs(stub.talents) do
+    if t.spell == id then return t.rank > 0 end
+  end
+  return false
+end
+Settings = {
+  RegisterCanvasLayoutCategory = function(frame, name)
+    local cat = { frame = frame, name = name, ID = 9 }
+    function cat:GetID() return self.ID end
+    stub.settingsCategory = cat
+    return cat
+  end,
+  RegisterAddOnCategory = function(cat) stub.settingsRegistered = cat end,
+}

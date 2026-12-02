@@ -115,6 +115,43 @@ test("probe_write_accented_argument", function()
   ok(ShammyPowerProbeButton, "« écrire » avec accent est compris")
 end)
 
+test("probe_talents_records_nodes", function()
+  stub.load()
+  stub.slash("/shammy sonde talents")
+  local t = ShammyPowerDB.sonde.talents
+  eq(t.api["C_ClassTalents.GetActiveConfigID"], true)
+  eq(t.configID, 77)
+  eq(#t.nodes, 3)
+  local rest
+  for _, n in ipairs(t.nodes) do
+    if n.spell == 16187 then rest = n end
+  end
+  ok(rest, "Restorative Totems releve")
+  eq(rest.name, "Restorative Totems")
+  eq(rest.rank, 5)
+  eq(rest.max, 5)
+  eq(rest.x, 10800)
+  eq(rest.known, true)
+  ok(stub.chat("3"), "message avec le nombre de talents")
+end)
+
+test("probe_talents_without_api", function()
+  C_ClassTalents, C_Traits = nil, nil
+  stub.load()
+  stub.slash("/shammy sonde talents")
+  local t = ShammyPowerDB.sonde.talents
+  eq(t.api["C_ClassTalents.GetActiveConfigID"], false)
+  eq(#t.nodes, 0)
+end)
+
+test("probe_talents_keeps_totem_probe", function()
+  stub.load()
+  stub.slash("/shammy sonde")
+  stub.slash("/shammy sonde talents")
+  ok(ShammyPowerDB.sonde.slots, "la sonde des totems reste")
+  ok(ShammyPowerDB.sonde.talents)
+end)
+
 test("probe_survives_missing_api", function()
   GetMultiCastTotemSpells = nil
   GetActionInfo = function() error("boum") end

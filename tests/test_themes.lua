@@ -222,13 +222,61 @@ test("labels_setting_in_options", function()
   eq(ns.db.labels, true)
 end)
 
-test("segment_changes_setting", function()
+test("dropdown_changes_setting", function()
   ShammyPowerDB = { welcomed = true }
   local ns = stub.load()
   stub.slash("/shammy options")
-  local seg = ns.UI.Options.settings.controls.border
-  seg.buttons[3]:GetScript("OnClick")(seg.buttons[3])
+  local dd = ns.UI.Options.settings.controls.border
+  eq(dd.button.label:GetText(), "Carrée")
+  eq(dd.list:IsShown(), false)
+  dd.button:GetScript("OnClick")(dd.button)
+  eq(dd.list:IsShown(), true, "la liste s'ouvre")
+  eq(#dd.items, 3)
+  eq(dd.items[1].check:IsShown(), true, "coche sur le choix actuel")
+  dd.items[3]:GetScript("OnClick")(dd.items[3])
   eq(ns.db.border, "ronde")
+  eq(dd.list:IsShown(), false)
+  eq(dd.button.label:GetText(), "Ronde")
+end)
+
+test("dropdown_timer", function()
+  ShammyPowerDB = { welcomed = true }
+  local ns = stub.load()
+  stub.slash("/shammy options")
+  local dd = ns.UI.Options.settings.controls.timer
+  dd.button:GetScript("OnClick")(dd.button)
+  dd.items[2]:GetScript("OnClick")(dd.items[2])
+  eq(ns.db.timer, "barre")
+end)
+
+test("only_one_dropdown_open", function()
+  ShammyPowerDB = { welcomed = true }
+  local ns = stub.load()
+  stub.slash("/shammy options")
+  local a, b = ns.UI.Options.settings.controls.border, ns.UI.Options.settings.controls.timer
+  a.button:GetScript("OnClick")(a.button)
+  b.button:GetScript("OnClick")(b.button)
+  eq(a.list:IsShown(), false)
+  eq(b.list:IsShown(), true)
+end)
+
+test("game_options_entry", function()
+  ShammyPowerDB = { welcomed = true }
+  local ns = stub.load()
+  ok(stub.settingsRegistered, "categorie ajoutee dans Options > AddOns")
+  eq(stub.settingsCategory.name, "Shammy Power")
+  local open = stub.settingsCategory.frame.open
+  ok(open, "bouton Ouvrir les reglages")
+  open:GetScript("OnClick")(open)
+  ok(ShammyPowerOptions:IsShown())
+end)
+
+test("game_options_entry_without_settings_api", function()
+  Settings = nil
+  ShammyPowerDB = { welcomed = true }
+  stub.load()
+  stub.slash("/shammy options")
+  ok(ShammyPowerOptions:IsShown(), "la commande marche toujours")
 end)
 
 return T

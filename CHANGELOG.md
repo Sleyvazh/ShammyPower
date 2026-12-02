@@ -1,3 +1,13 @@
+## 0.1.2-beta
+
+- Réglages : « Bordure des icônes » et « Durée restante » en listes déroulantes.
+- Entrée « Shammy Power » dans Options > AddOns du jeu, avec un bouton qui ouvre les réglages.
+- /shammy sonde talents : relève les talents du chaman (pour la prochaine version : spé et talents dans le panneau, correction des doublons à valider).
+
+- Settings: "Icon border" and "Time left" are now dropdown lists.
+- "Shammy Power" entry in the game's Options > AddOns, with a button that opens the settings.
+- /shammy sonde talents: records the shaman's talents (for the next version).
+
 ## 0.1.1-beta
 
 - Nouveau thème « Forever » par défaut : cadres modernes du jeu (portrait du chaman, bordure métallique, boutons rouges, onglets sous la fenêtre, icônes façon barre d'action). L'ancien thème devient « Vanilla ».

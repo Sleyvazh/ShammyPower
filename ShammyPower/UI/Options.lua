@@ -115,8 +115,59 @@ function UI.BuildSettings(parent, y)
     settings.controls[key] = control
     y = y - 28
   end
-  segments("border", L("OPT_BORDER"), "BORDER_", { "carree", "rognee", "ronde" })
-  segments("timer", L("OPT_TIMER"), "TIMER_", { "icone", "barre", "masquee" })
+  -- Liste déroulante faite par l'addon (pas UIDropDownMenu, qui peut propager la souillure aux cadres du jeu).
+  local function dropdown(key, text, prefix, values)
+    addLabel(text, y - 4)
+    local control = { items = {} }
+    local button = Themes.NewButton(parent, "", 150, 20, "flat")
+    button:SetPoint("TOPLEFT", parent, "TOPLEFT", CONTROL_X, y)
+    button.label:ClearAllPoints()
+    button.label:SetPoint("LEFT", button, "LEFT", 8, 0)
+    button.arrow = button:CreateTexture(nil, "OVERLAY")
+    button.arrow:SetSize(12, 12)
+    button.arrow:SetPoint("RIGHT", button, "RIGHT", -5, 0)
+    button.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+    if button.arrow.SetRotation then button.arrow:SetRotation(-math.pi / 2) end
+    control.button = button
+    local list = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    list:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 0, -2)
+    list:SetSize(150, #values * 20 + 4)
+    list:SetFrameStrata("TOOLTIP")
+    Themes.Register(list)
+    list:Hide()
+    control.list = list
+    for i, value in ipairs(values) do
+      local item = Themes.NewButton(list, L(prefix .. value), 146, 20, "flat")
+      item:SetPoint("TOPLEFT", list, "TOPLEFT", 2, -2 - (i - 1) * 20)
+      item.label:ClearAllPoints()
+      item.label:SetPoint("LEFT", item, "LEFT", 22, 0)
+      item.check = item:CreateTexture(nil, "OVERLAY")
+      item.check:SetSize(14, 14)
+      item.check:SetPoint("LEFT", item, "LEFT", 5, 0)
+      item.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+      item.value = value
+      item:SetScript("OnClick", function()
+        list:Hide()
+        Themes.Set(key, value)
+      end)
+      control.items[i] = item
+    end
+    button:SetScript("OnClick", function()
+      if list:IsShown() then return list:Hide() end
+      for _, other in pairs(settings.dropdowns) do other.list:Hide() end
+      list:Show()
+    end)
+    function control.Refresh()
+      button.label:SetText(L(prefix .. ns.db[key]))
+      for _, item in ipairs(control.items) do item.check:SetShown(item.value == ns.db[key]) end
+    end
+    settings.dropdowns[key] = control
+    settings.controls[key] = control
+    y = y - 28
+  end
+  settings.dropdowns = {}
+  dropdown("border", L("OPT_BORDER"), "BORDER_", { "carree", "rognee", "ronde" })
+  dropdown("timer", L("OPT_TIMER"), "TIMER_", { "icone", "barre", "masquee" })
   segments("locked", L("OPT_LOCK"), "LOCK_", { false, true })
   segments("labels", L("OPT_LABELS"), "LABELS_", { false, true })
 
@@ -159,6 +210,35 @@ function UI.Options.Toggle()
 end
 ns.Slash("options", UI.Options.Toggle)
 
+function UI.Options.Open()
+  local frame = optionsFrame()
+  frame:Show()
+end
+
+-- Entrée « Shammy Power » dans Options > AddOns du jeu : un texte et un bouton qui ouvre nos réglages.
+local function registerGameOptions()
+  if not (type(Settings) == "table" and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory) then return end
+  local panel = CreateFrame("Frame")
+  panel.name = "Shammy Power"
+  local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  title:SetPoint("TOPLEFT", panel, "TOPLEFT", 16, -16)
+  title:SetText("Shammy Power")
+  local text = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  text:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
+  text:SetText(L("GAME_OPTIONS_TEXT"))
+  local open = Themes.NewButton(panel, L("OPEN_SETTINGS"), 180, 24)
+  open:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -14)
+  open:SetScript("OnClick", function()
+    if SettingsPanel and SettingsPanel.IsShown and SettingsPanel:IsShown() then
+      if HideUIPanel then pcall(HideUIPanel, SettingsPanel) else SettingsPanel:Hide() end
+    end
+    UI.Options.Open()
+  end)
+  panel.open = open
+  local good, category = pcall(Settings.RegisterCanvasLayoutCategory, panel, "Shammy Power")
+  if good and category then pcall(Settings.RegisterAddOnCategory, category) end
+end
+
 -- Écran d'accueil ---------------------------------------------------------------
 UI.Welcome = {}
 function UI.Welcome.Show()
@@ -190,5 +270,6 @@ function UI.Welcome.Validate()
 end
 
 ns.OnReady(function()
+  registerGameOptions()
   if not ns.db.welcomed then UI.Welcome.Show() end
 end)

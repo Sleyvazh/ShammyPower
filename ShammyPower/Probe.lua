@@ -109,6 +109,7 @@ local function record()
 
   local old = ns.db.sonde
   if old and old.ecriture then s.ecriture = old.ecriture end
+  if old and old.talents then s.talents = old.talents end
   ns.db.sonde = s
   return read, #s.errors
 end
@@ -148,7 +149,68 @@ local function writeButton()
   ns.Print(ns.L("PROBE_BUTTON_HINT"))
 end
 
+-- Talents : arbre moderne (C_Traits) et ancienne API, pour savoir comment lire spé et talents sur Forever.
+local function recordTalents()
+  local t = { api = {}, nodes = {}, tabs = {}, errors = {}, at = time() }
+  local function try(label, fn)
+    local good, err = pcall(fn)
+    if not good then t.errors[#t.errors + 1] = label .. " : " .. tostring(err) end
+  end
+  t.api["C_ClassTalents.GetActiveConfigID"] = type(C_ClassTalents) == "table" and type(C_ClassTalents.GetActiveConfigID) == "function"
+  t.api["C_Traits.GetNodeInfo"] = type(C_Traits) == "table" and type(C_Traits.GetNodeInfo) == "function"
+  for _, name in ipairs({ "GetTalentInfo", "GetNumTalentTabs", "GetTalentTabInfo", "GetSpecialization", "IsPlayerSpell", "UnitGroupRolesAssigned" }) do
+    t.api[name] = type(_G[name]) == "function"
+  end
+
+  if t.api["C_ClassTalents.GetActiveConfigID"] and t.api["C_Traits.GetNodeInfo"] then
+    try("config", function()
+      local configID = C_ClassTalents.GetActiveConfigID()
+      t.configID = configID
+      local info = configID and C_Traits.GetConfigInfo(configID)
+      t.treeIDs = info and info.treeIDs or {}
+      for _, treeID in ipairs(t.treeIDs) do
+        for _, nodeID in ipairs(C_Traits.GetTreeNodes(treeID) or {}) do
+          try("node " .. nodeID, function()
+            local node = C_Traits.GetNodeInfo(configID, nodeID)
+            if not node then return end
+            local entryID = (node.activeEntry and node.activeEntry.entryID) or (node.entryIDs and node.entryIDs[1])
+            local entry = entryID and C_Traits.GetEntryInfo(configID, entryID)
+            local def = entry and entry.definitionID and C_Traits.GetDefinitionInfo(entry.definitionID)
+            local spell = def and def.spellID
+            local name = def and def.overrideName
+            if not name and spell and C_Spell and C_Spell.GetSpellName then name = C_Spell.GetSpellName(spell) end
+            local known
+            if spell and IsPlayerSpell then known = IsPlayerSpell(spell) and true or false end
+            t.nodes[#t.nodes + 1] = { node = nodeID, tree = treeID, x = node.posX, y = node.posY,
+              rank = node.currentRank or node.activeRank, max = node.maxRanks, entries = node.entryIDs and #node.entryIDs or 0,
+              spell = spell, name = name, known = known }
+          end)
+        end
+      end
+    end)
+  end
+
+  if t.api.GetNumTalentTabs and t.api.GetTalentTabInfo then
+    try("tabs", function()
+      for tab = 1, GetNumTalentTabs() do
+        local a, b, c, d = GetTalentTabInfo(tab)
+        t.tabs[tab] = { a = a, b = b, c = c, d = d }
+      end
+    end)
+  end
+  if t.api.GetSpecialization then try("spec", function() t.spec = GetSpecialization() end) end
+  if t.api.UnitGroupRolesAssigned then try("role", function() t.role = UnitGroupRolesAssigned("player") end) end
+
+  ns.db.sonde = ns.db.sonde or {}
+  ns.db.sonde.talents = t
+  return #t.nodes, #t.errors
+end
+
 ns.Slash("sonde", function(arg)
+  if arg and arg:lower():find("talent", 1, true) then
+    local count, errors = recordTalents()
+    return ns.Print(ns.L("PROBE_TALENTS", count, errors))
+  end
   local read, errors = record()
   ns.Print(ns.L("PROBE_DONE", read, errors))
   if arg and arg:lower():find("crire", 1, true) then writeButton() end
