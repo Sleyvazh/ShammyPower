@@ -1,53 +1,94 @@
 local _, ns = ...
 
--- Thèmes et réglages d'apparence. Trois thèmes : « natif » (textures du jeu, par défaut),
--- « elementaire » (une couleur par élément) et « ellesmere » (si EllesmereUI est installé).
+-- Thèmes et réglages d'apparence.
+--   forever     : cadres modernes du client (portrait, bordure métallique, boutons rouges, icônes de barre d'action). Défaut.
+--   vanilla     : anciennes fenêtres de dialogue.
+--   elementaire : sombre, une couleur par élément.
+--   ellesmere   : si EllesmereUI est installé.
+-- Chaque pièce du thème Forever est vérifiée : si le client ne l'a pas, on retombe sur un cadre dessiné
+-- et la pièce manquante est notée pour /shammy diag.
 local Themes = {}
 ns.Themes = Themes
 ns.UI = ns.UI or {}
 
 local WHITE = "Interface\\Buttons\\WHITE8x8"
+local SHAMAN_ICON = "Interface\\Icons\\ClassIcon_Shaman"
+local ICON_FRAME_ATLAS = "UI-HUD-ActionBar-IconFrame"
 
 local function rgb(hex, a)
   return { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255, a or 1 }
 end
 Themes.RGB = rgb
 
-Themes.ELEMENT_COLORS = { earth = rgb("a07a3e"), fire = rgb("d85a30"), water = rgb("378add"), air = rgb("3aa8a0") }
+Themes.ELEMENT_COLORS = { earth = rgb("b08a4a"), fire = rgb("e0652d"), water = rgb("3d8fe0"), air = rgb("43b8ae") }
+local GOLD = { 1, 0.82, 0, 1 }
+
+-- Pièces absentes du client (pour /shammy diag).
+Themes.missing = {}
+local function note(what) Themes.missing[what] = true end
+
+local function create(kind, name, parent, template)
+  local good, frame = pcall(CreateFrame, kind, name, parent, template)
+  if good and frame then return frame end
+  note(template)
+  return nil
+end
+
+local function hasAtlas(name)
+  if not (C_Texture and C_Texture.GetAtlasInfo) then
+    note("C_Texture.GetAtlasInfo")
+    return false
+  end
+  local good, info = pcall(C_Texture.GetAtlasInfo, name)
+  if good and info then return true end
+  note(name)
+  return false
+end
+
+local FLAT_BACKDROP = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 }
 
 local THEMES = {
-  natif = {
-    key = "natif", native = true, perElement = false,
+  forever = {
+    key = "forever", modern = true, perElement = false,
+    backdrop = FLAT_BACKDROP, bg = rgb("141518", 0.96), edge = rgb("6e5f3c"),
+    text = GOLD, sub = rgb("b8ae95"), iconEdge = rgb("4a4740"), iconEdgeSize = 2,
+    flat = { bg = rgb("0b0c0e"), edge = rgb("3a3730"), selBg = rgb("3b2a12"), selEdge = rgb("8c6d2a"),
+      text = rgb("a59c86"), selText = GOLD },
+  },
+  vanilla = {
+    key = "vanilla", modern = false, perElement = false, oldButtons = true,
     backdrop = { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
       tile = true, tileSize = 32, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } },
-    bg = { 1, 1, 1, 1 }, edge = { 1, 1, 1, 1 }, text = { 1, 0.82, 0, 1 }, sub = { 0.8, 0.8, 0.8, 1 },
+    bg = { 1, 1, 1, 1 }, edge = { 1, 1, 1, 1 }, text = GOLD, sub = { 0.8, 0.8, 0.8, 1 },
     iconEdge = { 0.72, 0.57, 0.18, 1 }, iconEdgeSize = 1,
   },
   elementaire = {
-    key = "elementaire", native = false, perElement = true,
-    backdrop = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 },
-    bg = rgb("101418", 0.95), edge = rgb("2a3038"), text = rgb("eef2f5"), sub = rgb("a6b0ba"),
+    key = "elementaire", modern = false, perElement = true,
+    backdrop = FLAT_BACKDROP, bg = rgb("101418", 0.95), edge = rgb("2a3038"), text = rgb("eef2f5"), sub = rgb("a6b0ba"),
     iconEdge = rgb("2a3038"), iconEdgeSize = 2,
+    flat = { bg = rgb("1a2028"), edge = rgb("2a3038"), selBg = rgb("1f3a38"), selEdge = rgb("43b8ae"),
+      text = rgb("a6b0ba"), selText = rgb("eef2f5") },
   },
   ellesmere = {
-    key = "ellesmere", native = false, perElement = false,
-    backdrop = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 },
-    bg = rgb("0d0f12", 0.95), edge = { 0, 0, 0, 1 }, text = { 1, 1, 1, 1 }, sub = rgb("9aa0aa"),
+    key = "ellesmere", modern = false, perElement = false,
+    backdrop = FLAT_BACKDROP, bg = rgb("0d0f12", 0.95), edge = { 0, 0, 0, 1 }, text = { 1, 1, 1, 1 }, sub = rgb("9aa0aa"),
     iconEdge = { 0, 0, 0, 1 }, iconEdgeSize = 1,
+    flat = { bg = rgb("16191e"), edge = { 0, 0, 0, 1 }, selBg = rgb("2a2f38"), selEdge = rgb("9aa0aa"),
+      text = rgb("9aa0aa"), selText = { 1, 1, 1, 1 } },
   },
 }
 
 local function hasEllesmere() return type(EllesmereUI) == "table" end
 
 function Themes.List()
-  local list = { "natif", "elementaire" }
-  if hasEllesmere() then list[3] = "ellesmere" end
+  local list = { "forever", "vanilla", "elementaire" }
+  if hasEllesmere() then list[4] = "ellesmere" end
   return list
 end
 
 function Themes.Current()
-  local key = ns.db and ns.db.theme or "natif"
-  if not THEMES[key] or (key == "ellesmere" and not hasEllesmere()) then return "natif" end
+  local key = ns.db and ns.db.theme or "forever"
+  if not THEMES[key] or (key == "ellesmere" and not hasEllesmere()) then return "forever" end
   return key
 end
 
@@ -59,12 +100,18 @@ function Themes.Accent()
   return rgb("c9a227")
 end
 
+-- Distance entre le haut d'une fenêtre et son contenu (le portrait du thème Forever prend de la place).
+function Themes.Top(frame)
+  if Themes.Get().modern and frame and frame.modern then return 64 end
+  return 36
+end
+
 -- Réglages ---------------------------------------------------------------
 local callbacks = {}
 function Themes.OnChange(fn) callbacks[#callbacks + 1] = fn end
 
 local CHOICES = {
-  theme = { natif = true, elementaire = true, ellesmere = true },
+  theme = { forever = true, vanilla = true, elementaire = true, ellesmere = true },
   border = { carree = true, rognee = true, ronde = true },
   timer = { icone = true, barre = true, masquee = true },
 }
@@ -80,7 +127,7 @@ function Themes.Set(key, value)
   elseif key == "alphaOOC" then
     if type(value) ~= "number" then return end
     value = clamp(math.floor(value * 20 + 0.5) / 20, 0.2, 1)
-  elseif key == "locked" then
+  elseif key == "locked" or key == "labels" then
     value = value and true or false
   elseif key == "accent" then
     if type(value) ~= "string" or not value:match("^%x%x%x%x%x%x$") then return end
@@ -94,86 +141,249 @@ function Themes.Set(key, value)
   for i = 1, #callbacks do callbacks[i]() end
 end
 
--- Habillage ---------------------------------------------------------------
+-- Fenêtres et cadres ---------------------------------------------------------------
 local frames, buttons = {}, {}
 local skin -- primitives d'habillage d'EllesmereUI, si elles nous sont données
 
+-- Le contenu va dans frame.body, au-dessus de l'habillage (frame.modern).
+local function addBody(frame)
+  local body = CreateFrame("Frame", nil, frame)
+  body:SetAllPoints(frame)
+  body:SetFrameLevel(frame:GetFrameLevel() + 10)
+  frame.body = body
+  return body
+end
+
+function Themes.SetTitle(frame, text)
+  if frame.modern and frame.modern.SetTitle then pcall(frame.modern.SetTitle, frame.modern, text) end
+  if frame.title then frame.title:SetText(text) end
+end
+
 function Themes.StyleFrame(frame)
   local t = Themes.Get()
+  local modern = t.modern and frame.modern ~= nil
+  if frame.modern then frame.modern:SetShown(modern) end
   if frame.SetBackdrop then
-    frame:SetBackdrop(t.backdrop)
-    frame:SetBackdropColor(unpack(t.bg))
-    frame:SetBackdropBorderColor(unpack(t.edge))
+    if modern then
+      frame:SetBackdrop(nil)
+    else
+      frame:SetBackdrop(t.backdrop)
+      if frame.SetBackdropColor then
+        frame:SetBackdropColor(unpack(t.bg))
+        frame:SetBackdropBorderColor(unpack(t.edge))
+      end
+    end
   end
   if frame.title then
-    frame.title:SetTextColor(unpack(t.native and t.text or Themes.Accent()))
+    frame.title:SetShown(not modern)
+    frame.title:SetTextColor(unpack(t.key == "vanilla" and GOLD or Themes.Accent()))
+  end
+  if frame.close then frame.close:SetShown(not modern) end
+  if frame.holder then
+    frame.holder:ClearAllPoints()
+    frame.holder:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -Themes.Top(frame))
+    if frame.Relayout then frame.Relayout() end
   end
   if t.key == "ellesmere" and skin and skin.Panel then pcall(skin.Panel, frame) end
 end
 
+-- Fenêtre déplaçable : portrait et cadre du jeu (Forever), ou cadre dessiné. Fermée par Échap.
+-- frame.holder : zone de contenu, placée sous la barre de titre (ou sous le portrait).
+function Themes.NewWindow(name, title, width, height)
+  local frame = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
+  frame:SetSize(width, height)
+  frame:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+  frame:SetFrameStrata("DIALOG")
+  frame:SetClampedToScreen(true)
+  frame:EnableMouse(true)
+  frame:SetMovable(true)
+  local function startMove() frame:StartMoving() end
+  local function stopMove() frame:StopMovingOrSizing() end
+  frame:RegisterForDrag("LeftButton")
+  frame:SetScript("OnDragStart", startMove)
+  frame:SetScript("OnDragStop", stopMove)
+
+  local modern = create("Frame", nil, frame, "PortraitFrameTemplate")
+  if modern then
+    modern:SetAllPoints(frame)
+    modern:SetFrameLevel(frame:GetFrameLevel() + 1)
+    modern:RegisterForDrag("LeftButton")
+    modern:SetScript("OnDragStart", startMove)
+    modern:SetScript("OnDragStop", stopMove)
+    if type(modern.CloseButton) == "table" then
+      modern.CloseButton:SetScript("OnClick", function() frame:Hide() end)
+    end
+    local good = modern.SetPortraitToAsset and pcall(modern.SetPortraitToAsset, modern, SHAMAN_ICON)
+    if not good and type(modern.PortraitContainer) == "table" and modern.PortraitContainer.portrait then
+      modern.PortraitContainer.portrait:SetTexture(SHAMAN_ICON)
+    end
+    frame.modern = modern
+  end
+
+  local body = addBody(frame)
+  frame.title = body:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  frame.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -12)
+  frame.close = CreateFrame("Button", nil, body, "UIPanelCloseButton")
+  frame.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
+  frame.close:SetScript("OnClick", function() frame:Hide() end)
+  frame.holder = CreateFrame("Frame", nil, body)
+  frame.holder:SetSize(width, 1)
+  Themes.SetTitle(frame, title)
+  frame:Hide()
+  if name and UISpecialFrames then table.insert(UISpecialFrames, name) end
+  frames[#frames + 1] = frame
+  Themes.StyleFrame(frame)
+  return frame
+end
+
+-- Petit cadre (bandeau) : bordure métallique du jeu en Forever, cadre dessiné sinon.
+function Themes.NewPanel(frame)
+  local modern = create("Frame", nil, frame, "NineSlicePanelTemplate")
+  if modern then
+    local good = NineSliceUtil and NineSliceUtil.ApplyLayoutByName
+      and pcall(NineSliceUtil.ApplyLayoutByName, modern, "ButtonFrameTemplateNoPortrait")
+    if good then
+      modern:SetAllPoints(frame)
+      modern:SetFrameLevel(frame:GetFrameLevel() + 1)
+      local bg = modern:CreateTexture(nil, "BACKGROUND")
+      bg:SetPoint("TOPLEFT", modern, "TOPLEFT", 4, -4)
+      bg:SetPoint("BOTTOMRIGHT", modern, "BOTTOMRIGHT", -4, 4)
+      bg:SetTexture(WHITE)
+      bg:SetVertexColor(0.06, 0.065, 0.075, 0.96)
+      frame.modern = modern
+    else
+      note("NineSliceUtil:ButtonFrameTemplateNoPortrait")
+      modern:Hide()
+    end
+  end
+  addBody(frame)
+  frames[#frames + 1] = frame
+  Themes.StyleFrame(frame)
+end
+
+function Themes.Register(frame)
+  frames[#frames + 1] = frame
+  Themes.StyleFrame(frame)
+end
+
+-- Boutons ---------------------------------------------------------------
+-- Textures du bouton du jeu (UIPanelButtonTemplate), si le bouton en a.
+local function piece(button, key)
+  local r = button[key]
+  if type(r) == "table" then return r end
+end
+-- kind = "action" (bouton rouge du jeu en Forever) ou "flat" (onglets, choix, cartes).
 function Themes.StyleButton(button)
   local t = Themes.Get()
-  if t.native then
+  local useTemplate = t.modern and button.kind == "action" and piece(button, "Left") ~= nil
+  for _, key in ipairs({ "Left", "Middle", "Right" }) do
+    local r = piece(button, key)
+    if r then r:SetShown(useTemplate) end
+  end
+  button.bg:SetShown(not useTemplate)
+  local label = button.label
+  if useTemplate then
+    if button.SetBackdrop then button:SetBackdrop(nil) end
+    label:SetTextColor(unpack(GOLD))
+    if button.selected then button:LockHighlight() else button:UnlockHighlight() end
+    return
+  end
+  if t.oldButtons then
     button.bg:SetTexture("Interface\\Buttons\\UI-Panel-Button-Up")
     button.bg:SetTexCoord(0, 0.625, 0, 0.6875)
     button.bg:SetVertexColor(1, 1, 1, 1)
     if button.SetBackdrop then button:SetBackdrop(nil) end
-    button.label:SetTextColor(1, 0.82, 0, 1)
-  else
-    button.bg:SetTexture(WHITE)
-    button.bg:SetTexCoord(0, 1, 0, 1)
-    button.bg:SetVertexColor(0.16, 0.18, 0.22, 1)
-    if button.SetBackdrop then
-      button:SetBackdrop({ edgeFile = WHITE, edgeSize = 1 })
-      button:SetBackdropBorderColor(unpack(button.selected and Themes.Accent() or t.edge))
-    end
-    button.label:SetTextColor(unpack(t.text))
+    label:SetTextColor(unpack(button.selected and { 1, 1, 1, 1 } or GOLD))
+    return
   end
-  if button.selected and t.native then button.label:SetTextColor(1, 1, 1, 1) end
+  local flat = t.flat
+  button.bg:SetTexture(WHITE)
+  button.bg:SetTexCoord(0, 1, 0, 1)
+  button.bg:SetVertexColor(unpack(button.selected and flat.selBg or flat.bg))
+  if button.SetBackdrop then
+    button:SetBackdrop(FLAT_BACKDROP)
+    button:SetBackdropColor(0, 0, 0, 0)
+    button:SetBackdropBorderColor(unpack(button.selected and flat.selEdge or flat.edge))
+  end
+  label:SetTextColor(unpack(button.selected and flat.selText or flat.text))
 end
 
-function Themes.NewButton(parent, text, width, height)
-  local button = CreateFrame("Button", nil, parent, "BackdropTemplate")
-  button:SetSize(width or 120, height or 22)
-  button.bg = button:CreateTexture(nil, "BACKGROUND")
-  button.bg:SetAllPoints(button)
-  button.label = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  button.label:SetPoint("CENTER", button, "CENTER", 0, 0)
-  button.label:SetText(text or "")
-  local highlight = button:CreateTexture(nil, "HIGHLIGHT")
-  highlight:SetAllPoints(button)
-  highlight:SetTexture(WHITE)
-  highlight:SetVertexColor(1, 1, 1, 0.12)
+-- Prend en charge un bouton déjà créé (le bouton sécurisé « Appliquer », par exemple).
+function Themes.AdoptButton(button, text, kind)
+  button.kind = kind or "action"
+  if not button.bg then
+    button.bg = button:CreateTexture(nil, "BACKGROUND")
+    button.bg:SetAllPoints(button)
+  end
+  if not button.label then
+    local fs = button.GetFontString and button:GetFontString()
+    if not fs then
+      fs = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+      fs:SetPoint("CENTER", button, "CENTER", 0, 0)
+    end
+    button.label = fs
+  end
+  if text then button.label:SetText(text) end
+  if not button.hl and not piece(button, "Left") then
+    button.hl = button:CreateTexture(nil, "HIGHLIGHT")
+    button.hl:SetAllPoints(button)
+    button.hl:SetTexture(WHITE)
+    button.hl:SetVertexColor(1, 1, 1, 0.1)
+  end
   buttons[#buttons + 1] = button
   Themes.StyleButton(button)
   return button
 end
 
-local STATE_COLORS = { dup = { 0.89, 0.29, 0.29, 1 }, sel = { 1, 1, 1, 1 }, diff = { 0.94, 0.62, 0.15, 1 } }
+function Themes.NewButton(parent, text, width, height, kind)
+  kind = kind or "action"
+  local button
+  if kind == "action" then button = create("Button", nil, parent, "UIPanelButtonTemplate, BackdropTemplate") end
+  button = button or CreateFrame("Button", nil, parent, "BackdropTemplate")
+  button:SetSize(width or 120, height or 22)
+  return Themes.AdoptButton(button, text, kind)
+end
 
-function Themes.NewIcon(parent)
-  local icon = CreateFrame("Button", nil, parent, "BackdropTemplate")
+-- Icônes ---------------------------------------------------------------
+local STATE_COLORS = { dup = { 0.88, 0.23, 0.2, 1 }, sel = GOLD, diff = { 0.94, 0.63, 0.13, 1 } }
+
+-- template : par exemple « SecureActionButtonTemplate » pour une icône qui écrit dans un ensemble.
+function Themes.NewIcon(parent, name, template)
+  local icon = CreateFrame("Button", name, parent, template and (template .. ", BackdropTemplate") or "BackdropTemplate")
   icon.tex = icon:CreateTexture(nil, "ARTWORK")
   icon.tex:SetPoint("TOPLEFT", icon, "TOPLEFT", 2, -2)
   icon.tex:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", -2, 2)
+  icon.frameTex = icon:CreateTexture(nil, "OVERLAY")
+  icon.frameTex:SetAllPoints(icon)
+  icon.frameTex:Hide()
+  icon.elbar = icon:CreateTexture(nil, "OVERLAY")
+  icon.elbar:SetTexture(WHITE)
+  icon.elbar:SetHeight(3)
+  icon.elbar:SetPoint("BOTTOMLEFT", icon.tex, "BOTTOMLEFT", 0, 0)
+  icon.elbar:SetPoint("BOTTOMRIGHT", icon.tex, "BOTTOMRIGHT", 0, 0)
+  icon.elbar:Hide()
   icon.cross = icon:CreateTexture(nil, "OVERLAY")
   icon.cross:SetAllPoints(icon.tex)
   icon.cross:SetTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
   icon.cross:Hide()
-  icon.time = icon:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  icon.time:SetPoint("BOTTOM", icon, "BOTTOM", 0, 3)
-  icon.mark = icon:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  icon.mark:SetPoint("TOPRIGHT", icon, "TOPRIGHT", -2, -2)
+  icon.time = icon:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+  icon.time:SetPoint("BOTTOM", icon, "BOTTOM", 0, 5)
+  icon.want = icon:CreateTexture(nil, "OVERLAY")
+  icon.want:SetTexture(WHITE)
+  icon.want:SetVertexColor(0.37, 0.82, 0.41, 1)
+  icon.want:SetSize(7, 7)
+  icon.want:SetPoint("TOPRIGHT", icon, "TOPRIGHT", -3, -3)
+  icon.want:Hide()
   return icon
 end
 
--- element : pour la couleur du thème élémentaire. size : taille imposée (sinon le réglage du joueur).
+-- element : pour les couleurs. size : taille imposée (sinon le réglage du joueur).
 function Themes.StyleIcon(icon, element, size)
   local t = Themes.Get()
   size = size or (ns.db and ns.db.iconSize) or 38
   icon:SetSize(size, size)
   local shape = ns.db and ns.db.border or "carree"
-  if shape == "rognee" then icon.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) else icon.tex:SetTexCoord(0, 1, 0, 1) end
+  if shape == "rognee" or t.modern then icon.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) else icon.tex:SetTexCoord(0, 1, 0, 1) end
   if icon.tex.AddMaskTexture and icon.CreateMaskTexture then
     if shape == "ronde" and not icon.mask then
       local good, mask = pcall(icon.CreateMaskTexture, icon)
@@ -193,41 +403,36 @@ function Themes.StyleIcon(icon, element, size)
       end
     end
   end
-  local color = STATE_COLORS[icon.state or ""]
-    or (t.perElement and element and Themes.ELEMENT_COLORS[element]) or t.iconEdge
+
+  local color = element and Themes.ELEMENT_COLORS[element]
+  local atlasFrame = t.modern and shape ~= "ronde" and hasAtlas(ICON_FRAME_ATLAS)
+  if atlasFrame then icon.frameTex:SetAtlas(ICON_FRAME_ATLAS) end
+  icon.frameTex:SetShown(atlasFrame and true or false)
+  icon.elbar:SetShown(t.modern and color ~= nil)
+  if color then icon.elbar:SetVertexColor(unpack(color)) end
+
+  local edge = STATE_COLORS[icon.state or ""]
+  if not edge then
+    if atlasFrame then
+      edge = nil
+    else
+      edge = (t.perElement and color) or t.iconEdge
+    end
+  end
   if icon.SetBackdrop then
-    icon:SetBackdrop({ edgeFile = WHITE, edgeSize = icon.state and 2 or t.iconEdgeSize })
-    icon:SetBackdropBorderColor(unpack(color))
+    if edge then
+      icon:SetBackdrop({ edgeFile = WHITE, edgeSize = icon.state and 2 or t.iconEdgeSize })
+      icon:SetBackdropBorderColor(unpack(edge))
+    else
+      icon:SetBackdrop(nil)
+    end
   end
 end
 
--- Fenêtre déplaçable avec titre et croix de fermeture, fermée par Échap.
-function Themes.NewWindow(name, title, width, height)
-  local frame = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
-  frame:SetSize(width, height)
-  frame:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
-  frame:SetFrameStrata("DIALOG")
-  frame:SetClampedToScreen(true)
-  frame:EnableMouse(true)
-  frame:SetMovable(true)
-  frame:RegisterForDrag("LeftButton")
-  frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
-  frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
-  frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  frame.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -12)
-  frame.title:SetText(title)
-  frame.close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-  frame.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
-  frame:Hide()
-  if name and UISpecialFrames then table.insert(UISpecialFrames, name) end
-  frames[#frames + 1] = frame
-  Themes.StyleFrame(frame)
-  return frame
-end
-
-function Themes.Register(frame)
-  frames[#frames + 1] = frame
-  Themes.StyleFrame(frame)
+-- Textes ---------------------------------------------------------------
+function Themes.Text(fontString, sub)
+  local t = Themes.Get()
+  fontString:SetTextColor(unpack(sub and t.sub or t.text))
 end
 
 function Themes.Restyle()
@@ -235,10 +440,19 @@ function Themes.Restyle()
   for i = 1, #buttons do Themes.StyleButton(buttons[i]) end
 end
 
-function Themes.Text(fontString, sub)
-  local t = Themes.Get()
-  fontString:SetTextColor(unpack(sub and t.sub or t.text))
-end
+-- Diagnostic : ce que le client n'a pas fourni pour le thème Forever.
+ns.Slash("diag", function()
+  hasAtlas(ICON_FRAME_ATLAS)
+  local list = {}
+  for what in pairs(Themes.missing) do list[#list + 1] = what end
+  table.sort(list)
+  ns.db.diag = { at = time(), theme = Themes.Current(), missing = Themes.missing }
+  if #list == 0 then
+    ns.Print(ns.L("DIAG_OK"))
+  else
+    ns.Print(ns.L("DIAG_MISSING", table.concat(list, ", ")))
+  end
+end)
 
 ns.OnReady(function()
   if hasEllesmere() and type(EllesmereUI.RegisterSkin) == "function" then

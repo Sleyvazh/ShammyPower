@@ -1,13 +1,14 @@
 local ADDON, ns = ...
 
 ns.DEFAULTS = {
-  theme = "natif",
+  theme = "forever",
   accent = "c9a227",
   iconSize = 38,
   alphaOOC = 1,
   border = "carree",
   timer = "icone",
   locked = false,
+  labels = false,
 }
 
 ns.isShaman = select(2, UnitClass("player")) == "SHAMAN"
@@ -65,9 +66,11 @@ ns.On("ADDON_LOADED", function(name)
   for k, v in pairs(ns.DEFAULTS) do
     if ShammyPowerDB[k] == nil then ShammyPowerDB[k] = v end
   end
-  -- Thèmes retirés (« forever », « epure ») : retour au thème du jeu.
+  -- Thèmes retirés ou renommés (« natif », « epure ») : le thème Forever, devenu le défaut.
   local theme = ShammyPowerDB.theme
-  if theme ~= "natif" and theme ~= "elementaire" and theme ~= "ellesmere" then ShammyPowerDB.theme = "natif" end
+  if theme ~= "forever" and theme ~= "vanilla" and theme ~= "elementaire" and theme ~= "ellesmere" then
+    ShammyPowerDB.theme = "forever"
+  end
   ns.db, ns.chardb = ShammyPowerDB, ShammyPowerCharDB
 end)
 

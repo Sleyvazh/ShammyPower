@@ -87,7 +87,12 @@ function Apply.Prepare(set)
 end
 
 if ns.isShaman then
-  local button = CreateFrame("Button", "ShammyPowerApplyButton", UIParent, "SecureActionButtonTemplate")
+  -- Bouton rouge du jeu si le client a le modèle, bouton nu sinon (le thème le dessine).
+  local good, button = pcall(CreateFrame, "Button", "ShammyPowerApplyButton", UIParent,
+    "SecureActionButtonTemplate, UIPanelButtonTemplate, BackdropTemplate")
+  if not good or not button then
+    button = CreateFrame("Button", "ShammyPowerApplyButton", UIParent, "SecureActionButtonTemplate, BackdropTemplate")
+  end
   button:RegisterForClicks("AnyUp", "AnyDown")
   button:Hide()
   Apply.button = button

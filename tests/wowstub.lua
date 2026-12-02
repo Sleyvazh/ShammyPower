@@ -66,6 +66,18 @@ function Frame:SetTexture(t) self.texture = t end
 function Frame:GetTexture() return self.texture end
 function Frame:SetDesaturated(v) self.desaturated = v and true or false end
 function Frame:IsDesaturated() return self.desaturated end
+function Frame:GetFrameLevel() return self.level or 1 end
+function Frame:SetFrameLevel(l) self.level = l end
+function Frame:SetAtlas(a) self.atlas = a end
+function Frame:GetFontString() return self.fontString end
+function Frame:SetText(t)
+  if self.fontString then self.fontString.text = t end
+  self.text = t
+end
+function Frame:LockHighlight() self.highlightLocked = true end
+function Frame:UnlockHighlight() self.highlightLocked = false end
+function Frame:SetShown(v) if v then self:Show() else self:Hide() end end
+function Frame:SetBackdrop(b) self.backdrop = b end
 function Frame:EnableMouse(v) self.mouse = v and true or false end
 function Frame:IsMouseEnabled() return self.mouse end
 local function child(kind)
@@ -74,7 +86,30 @@ end
 Frame.CreateTexture = child("Texture")
 Frame.CreateFontString = child("FontString")
 
+stub.missingTemplates = {}
+stub.noAtlas = false
+local function buildTemplate(f, template)
+  if template:find("PortraitFrameTemplate", 1, true) then
+    f.CloseButton = CreateFrame("Button", nil, f)
+    f.NineSlice = CreateFrame("Frame", nil, f)
+    f.PortraitContainer = { portrait = f:CreateTexture() }
+    function f:SetTitle(t) self.titleText = t end
+    function f:SetPortraitToAsset(a) self.portraitAsset = a end
+  end
+  if template:find("UIPanelButtonTemplate", 1, true) then
+    f.Left, f.Middle, f.Right = f:CreateTexture(), f:CreateTexture(), f:CreateTexture()
+    f.fontString = f:CreateFontString()
+  end
+  if template:find("PanelTabButtonTemplate", 1, true) then
+    f.fontString = f:CreateFontString()
+  end
+end
 function CreateFrame(kind, name, parent, template)
+  if template then
+    for missing in pairs(stub.missingTemplates) do
+      if template:find(missing, 1, true) then error("unknown template " .. missing) end
+    end
+  end
   local f = setmetatable({
     objectType = kind, name = name, parent = parent, template = template,
     events = {}, scripts = {}, points = {}, attributes = {}, shown = true, alpha = 1,
@@ -82,6 +117,7 @@ function CreateFrame(kind, name, parent, template)
   }, Frame)
   stub.frames[#stub.frames + 1] = f
   if name then _G[name] = f end
+  if template then buildTemplate(f, template) end
   return f
 end
 UIParent = CreateFrame("Frame", "UIParent")
@@ -295,3 +331,15 @@ C_ChatInfo = {
 }
 
 UISpecialFrames = {}
+
+C_Texture = { GetAtlasInfo = function(name) if stub.noAtlas then return nil end return { file = name } end }
+NineSliceUtil = { ApplyLayoutByName = function(f, name) f.layout = name end }
+function PanelTemplates_SelectTab(tab) tab.tabSelected = true end
+function PanelTemplates_DeselectTab(tab) tab.tabSelected = false end
+function PanelTemplates_TabResize() end
+function stub.chat(text)
+  for _, m in ipairs(DEFAULT_CHAT_FRAME.messages) do
+    if m:find(text, 1, true) then return true end
+  end
+  return false
+end

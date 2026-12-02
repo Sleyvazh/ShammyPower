@@ -1,25 +1,34 @@
 local _, ns = ...
 
--- Bandeau du chaman : ses quatre totems (la consigne s'il y en a une), la durée restante et le bouton « Appliquer ».
+-- Bandeau du chaman : ses quatre totems (ensemble actuel), cadre orange quand un totem ne suit pas la consigne,
+-- menu à icônes seules pour changer de totem, durée restante et bouton « Appliquer ».
 local Data, Sets, Comm, Apply, Themes, L = ns.Data, ns.Sets, ns.Comm, ns.Apply, ns.Themes, ns.L
 local B = {}
 ns.UI.Bandeau = B
 
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 local EMPTY = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
-local PAD, GAP = 8, 4
+local PAD, GAP, FLY_ICON = 9, 6, 34
+local TIP_COLORS = { warn = { 0.94, 0.63, 0.13 }, bad = { 1, 0.3, 0.3 }, info = { 0.9, 0.9, 0.9 } }
 
 function ns.UI.SetIconSpell(icon, id)
   icon.spell = (id and id ~= 0) and id or nil
   icon.tex:SetTexture(icon.spell and (Data.Icon(id) or QUESTION) or EMPTY)
 end
 
+-- Infobulle du sort de l'icône, plus une ligne icon.tip (couleur icon.tipColor : "warn" ou "bad").
 function ns.UI.SpellTooltip(icon)
   icon:SetScript("OnEnter", function(self)
-    if not (GameTooltip and self.spell) then return end
+    if not GameTooltip then return end
+    if not self.spell and not self.tip then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    if GameTooltip.SetSpellByID then GameTooltip:SetSpellByID(self.spell) else GameTooltip:SetText(Data.Name(self.spell)) end
-    if self.tip then GameTooltip:AddLine(self.tip, 1, 0.3, 0.3) end
+    if self.spell then
+      if GameTooltip.SetSpellByID then GameTooltip:SetSpellByID(self.spell) else GameTooltip:SetText(Data.Name(self.spell)) end
+    end
+    if self.tip then
+      local c = TIP_COLORS[self.tipColor or "warn"]
+      GameTooltip:AddLine(self.tip, c[1], c[2], c[3])
+    end
     GameTooltip:Show()
   end)
   icon:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -37,25 +46,95 @@ function B.TimeLeft(element)
   return left
 end
 
+-- icons[élément] = { id = ensemble actuel, want = totem de la consigne, diff = ne suit pas la consigne, missing = consigne non apprise }
 function B.State()
   local set = Apply.set
   local consigne = Comm.consignes[set]
   local row = consigne and Comm.me and consigne.data[Comm.me]
   local current, missing = Sets.Read()[set], Apply.Missing(set)
+  local differs = row and ns.Coverage.Differs(current, row) or {}
   local icons = {}
   for _, element in ipairs(Data.ELEMENTS) do
     local want = row and row[element]
-    icons[element] = { id = (want and want ~= 0) and want or current[element], struck = missing[element] or false }
+    if want == 0 then want = nil end
+    icons[element] = { id = current[element], want = want, missing = missing[element] or false,
+      diff = (differs[element] and not missing[element]) or false }
   end
   return { set = set, icons = icons, status = Apply.Status(set), from = row and consigne.from or nil,
     remaining = Apply.Remaining(set) }
 end
 
-function B.SetSet(set)
-  Apply.Prepare(set)
-  B.Refresh()
+-- Menu à icônes seules ---------------------------------------------------------------
+local function closeFlyout()
+  if B.flyout and B.flyout:IsShown() and not InCombatLockdown() then B.flyout:Hide() end
+  if B.flyout then B.flyout.element = nil end
 end
 
+-- Totems connus pour un élément : ids que le client accepte, dans l'ordre de priorité.
+local function knownFor(element)
+  local list, seen = {}, {}
+  for _, key in ipairs(Data.ByElement(element)) do
+    local id = Sets.BestRank(key)
+    if id then
+      list[#list + 1] = id
+      seen[key] = true
+    end
+  end
+  for _, id in ipairs(Sets.KnownList()) do
+    if not Data.Family(id) then
+      local good, accepted = pcall(function()
+        for _, other in ipairs({ GetMultiCastTotemSpells(132 + Data.ELEMENT_INDEX[element]) }) do
+          if other == id then return true end
+        end
+      end)
+      if good and accepted then list[#list + 1] = id end
+    end
+  end
+  return list
+end
+
+function B.OpenFlyout(element)
+  if InCombatLockdown() then return ns.Print(L("COMBAT_ONLY")) end
+  local fly = B.flyout
+  if fly:IsShown() and fly.element == element then return closeFlyout() end
+  local state = B.State().icons[element]
+  local ids = knownFor(element)
+  fly.element, fly.entries = element, {}
+  local slot = Data.Slot(Apply.set, element)
+  for i, id in ipairs(ids) do
+    local item = fly.items[i]
+    if not item then
+      item = Themes.NewIcon(fly, "ShammyPowerFlyoutItem" .. i, "SecureActionButtonTemplate")
+      item:RegisterForClicks("AnyUp", "AnyDown")
+      ns.UI.SpellTooltip(item)
+      item:SetScript("PostClick", function()
+        if InCombatLockdown() then return end
+        closeFlyout()
+        C_Timer.After(0.2, B.Refresh)
+      end)
+      fly.items[i] = item
+    end
+    item:SetAttribute("type", "multispell")
+    item:SetAttribute("action", slot)
+    item:SetAttribute("spell", id)
+    item.state = (Data.Family(id) and Data.Family(id) == Data.Family(state.id)) and "sel" or nil
+    Themes.StyleIcon(item, element, FLY_ICON)
+    ns.UI.SetIconSpell(item, id)
+    item.want:SetShown(state.want ~= nil and Data.Family(id) ~= nil and Data.Family(id) == Data.Family(state.want))
+    item:ClearAllPoints()
+    item:SetPoint("TOP", fly, "TOP", 0, -4 - (i - 1) * (FLY_ICON + 4))
+    item:Show()
+    fly.entries[i] = item
+  end
+  for i = #ids + 1, #fly.items do fly.items[i]:Hide() end
+  if #ids == 0 then return closeFlyout() end
+  fly:SetSize(FLY_ICON + 8, 8 + #ids * (FLY_ICON + 4) - 4)
+  fly:ClearAllPoints()
+  fly:SetPoint("TOP", B.icons[element], "BOTTOM", 0, -4)
+  fly:Show()
+end
+
+-- Affichage ---------------------------------------------------------------
 local function formatTime(left)
   if left >= 60 then return ("%d:%02d"):format(left / 60, left % 60) end
   return ("%d"):format(left)
@@ -79,26 +158,30 @@ end
 
 local function layout()
   local frame, size = B.frame, ns.db.iconSize
-  local width = math.max(PAD * 2 + 4 * size + 3 * GAP, 190)
-  frame:SetSize(width, PAD * 2 + 18 + size + 6 + 14 + 26)
+  local width = math.max(PAD * 2 + 4 * size + 3 * GAP, 200)
+  frame:SetSize(width, PAD * 2 + 20 + 6 + size + 8 + 14 + 6 + 22)
+  local stripW = width - 2 * PAD
+  B.strip:ClearAllPoints()
+  B.strip:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -PAD)
+  B.strip:SetSize(stripW, 20)
   for i, set in ipairs(Data.SETS) do
     local tab = B.tabs[set]
-    tab:SetSize((width - 2 * PAD - 2 * GAP) / 3, 16)
+    tab:SetSize((stripW - 4 - 2 * 2) / 3, 16)
     tab:ClearAllPoints()
-    tab:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + (i - 1) * ((width - 2 * PAD - 2 * GAP) / 3 + GAP), -PAD)
+    tab:SetPoint("LEFT", B.strip, "LEFT", 2 + (i - 1) * ((stripW - 4 - 4) / 3 + 2), 0)
   end
   local left = (width - (4 * size + 3 * GAP)) / 2
   for i, element in ipairs(Data.DISPLAY) do
     local icon = B.icons[element]
     Themes.StyleIcon(icon, element)
     icon:ClearAllPoints()
-    icon:SetPoint("TOPLEFT", frame, "TOPLEFT", left + (i - 1) * (size + GAP), -PAD - 20)
+    icon:SetPoint("TOPLEFT", frame, "TOPLEFT", left + (i - 1) * (size + GAP), -PAD - 26)
   end
   B.status:ClearAllPoints()
-  B.status:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -PAD - 20 - size - 8)
+  B.status:SetPoint("TOP", frame, "TOP", 0, -PAD - 26 - size - 8)
   B.status:SetWidth(width - 2 * PAD)
   local apply = Apply.button
-  apply:SetParent(frame)
+  apply:SetParent(B.frame.body)
   apply:SetSize(width - 2 * PAD, 22)
   apply:ClearAllPoints()
   apply:SetPoint("BOTTOM", frame, "BOTTOM", 0, PAD)
@@ -111,20 +194,35 @@ function B.Refresh()
   for _, element in ipairs(Data.DISPLAY) do
     local icon, info = B.icons[element], state.icons[element]
     ns.UI.SetIconSpell(icon, info.id)
-    icon.cross:SetShown(info.struck)
-    icon.tip = info.struck and L("NOT_LEARNED") or nil
+    icon.state = info.diff and "diff" or (B.flyout:IsShown() and B.flyout.element == element and "sel") or nil
+    Themes.StyleIcon(icon, element)
+    if info.missing and info.want then
+      icon.tip, icon.tipColor = L("TIP_WANT_MISSING", Data.Name(info.want)), "bad"
+    elseif info.diff then
+      icon.tip, icon.tipColor = L("TIP_WANT", Data.Name(info.want)), "warn"
+    else
+      icon.tip = nil
+    end
   end
   for _, set in ipairs(Data.SETS) do
     B.tabs[set].selected = set == state.set
     Themes.StyleButton(B.tabs[set])
   end
+  local t = Themes.Get()
+  B.strip.bg:SetVertexColor(unpack(t.flat and t.flat.bg or { 0, 0, 0, 0.4 }))
   B.status:SetText(state.from and L("ST_" .. state.status, state.from) or L("ST_aucune"))
   Themes.Text(B.status, state.status ~= "a_appliquer")
   local apply = Apply.button
   apply.label:SetText(state.remaining > 0 and L("APPLY_N", state.remaining) or L("APPLY"))
   Themes.StyleButton(apply)
-  apply:SetAlpha(state.status == "a_appliquer" and 1 or 0.35)
+  apply:SetAlpha(state.status == "a_appliquer" and 1 or 0.4)
   updateTimers()
+end
+
+function B.SetSet(set)
+  closeFlyout()
+  Apply.Prepare(set)
+  B.Refresh()
 end
 
 local function build()
@@ -140,11 +238,15 @@ local function build()
   else
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, -180)
   end
+  Themes.NewPanel(frame)
+  local body = frame.body
+
   -- Déplacement : glisser n'importe où sur le bandeau, hors combat (il porte un bouton sécurisé),
   -- sauf s'il est verrouillé dans les réglages.
   B.moving = false
   local function startMove()
     if ns.db.locked or InCombatLockdown() then return end
+    closeFlyout()
     B.moving = true
     frame:StartMoving()
   end
@@ -161,37 +263,47 @@ local function build()
     widget:SetScript("OnDragStop", stopMove)
   end
   B.Draggable(frame)
+  if frame.modern then B.Draggable(frame.modern) end
 
+  -- Sélecteur d'ensemble compact.
+  B.strip = CreateFrame("Frame", nil, body)
+  B.strip.bg = B.strip:CreateTexture(nil, "BACKGROUND")
+  B.strip.bg:SetAllPoints(B.strip)
+  B.strip.bg:SetTexture("Interface\\Buttons\\WHITE8x8")
   B.tabs, B.icons = {}, {}
   for _, set in ipairs(Data.SETS) do
-    local tab = Themes.NewButton(frame, L("SET_" .. set), 56, 16)
+    local tab = Themes.NewButton(B.strip, L("SET_" .. set), 56, 16, "flat")
     tab:SetScript("OnClick", function() B.SetSet(set) end)
     B.Draggable(tab)
     B.tabs[set] = tab
   end
+
   for _, element in ipairs(Data.DISPLAY) do
-    local icon = Themes.NewIcon(frame)
+    local icon = Themes.NewIcon(body)
     icon.bar = icon:CreateTexture(nil, "OVERLAY")
     icon.bar:SetTexture("Interface\\Buttons\\WHITE8x8")
     icon.bar:SetVertexColor(unpack(Themes.ELEMENT_COLORS[element]))
     icon.bar:SetHeight(3)
-    icon.bar:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -1)
+    icon.bar:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -2)
     icon.bar:Hide()
     ns.UI.SpellTooltip(icon)
+    icon:SetScript("OnClick", function() B.OpenFlyout(element) end)
     B.Draggable(icon)
     B.icons[element] = icon
   end
-  B.status = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  B.status:SetJustifyH("LEFT")
+  B.status = body:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  B.status:SetJustifyH("CENTER")
 
-  local apply = Apply.button
-  apply.bg = apply:CreateTexture(nil, "BACKGROUND")
-  apply.bg:SetAllPoints(apply)
-  apply.label = apply:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  apply.label:SetPoint("CENTER", apply, "CENTER", 0, 0)
+  B.flyout = CreateFrame("Frame", "ShammyPowerBandeauFlyout", body, "BackdropTemplate")
+  B.flyout:SetFrameStrata("DIALOG")
+  B.flyout.items, B.flyout.entries = {}, {}
+  B.flyout:Hide()
+  Themes.Register(B.flyout)
+  B.flyout:SetScript("OnHide", function() B.Refresh() end)
+
+  local apply = Themes.AdoptButton(Apply.button, L("APPLY"), "action")
   B.Draggable(apply)
 
-  Themes.Register(frame)
   ns.OutOfCombat("bandeau", layout)
 
   local elapsed = 0
@@ -205,11 +317,16 @@ local function build()
   Sets.OnChange(B.Refresh)
   Comm.OnUpdate(B.Refresh)
   Themes.OnChange(function()
+    closeFlyout()
     ns.OutOfCombat("bandeau", layout)
     B.Refresh()
   end)
   ns.On("PLAYER_REGEN_ENABLED", B.Refresh)
-  ns.On("PLAYER_REGEN_DISABLED", B.Refresh)
+  -- Juste avant le verrouillage de combat : on ferme le menu (il porte des boutons sécurisés).
+  ns.On("PLAYER_REGEN_DISABLED", function()
+    closeFlyout()
+    B.Refresh()
+  end)
   B.Refresh()
 end
 

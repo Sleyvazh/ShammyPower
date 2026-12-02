@@ -14,7 +14,8 @@ local function label(parent, text, y)
   return fs
 end
 
--- Construit les cartes de thème et les réglages dans parent, à partir de y. Renvoie { cards, controls, bottom, Refresh }.
+-- Construit les cartes de thème et les réglages dans parent (la zone de contenu d'une fenêtre), à partir de y.
+-- Renvoie { cards, controls, bottom, Refresh }.
 function UI.BuildSettings(parent, y)
   local settings = { cards = {}, controls = {}, labels = {} }
   local function addLabel(text, at) settings.labels[#settings.labels + 1] = label(parent, text, at) end
@@ -22,7 +23,7 @@ function UI.BuildSettings(parent, y)
   addLabel(L("OPT_THEME"), y)
   y = y - 16
   for _, key in ipairs(Themes.List()) do
-    local card = Themes.NewButton(parent, "", WIDTH - 2 * LABEL_X, 34)
+    local card = Themes.NewButton(parent, "", WIDTH - 2 * LABEL_X, 34, "flat")
     card:SetPoint("TOPLEFT", parent, "TOPLEFT", LABEL_X, y)
     card.label:ClearAllPoints()
     card.label:SetPoint("TOPLEFT", card, "TOPLEFT", 10, -5)
@@ -99,7 +100,7 @@ function UI.BuildSettings(parent, y)
     addLabel(text, y - 4)
     local control = { buttons = {} }
     for i, value in ipairs(values) do
-      local b = Themes.NewButton(parent, L(prefix .. tostring(value)), 70, 20)
+      local b = Themes.NewButton(parent, L(prefix .. tostring(value)), 70, 20, "flat")
       b:SetPoint("TOPLEFT", parent, "TOPLEFT", CONTROL_X + (i - 1) * 72, y)
       b.value = value
       b:SetScript("OnClick", function() Themes.Set(key, value) end)
@@ -117,6 +118,7 @@ function UI.BuildSettings(parent, y)
   segments("border", L("OPT_BORDER"), "BORDER_", { "carree", "rognee", "ronde" })
   segments("timer", L("OPT_TIMER"), "TIMER_", { "icone", "barre", "masquee" })
   segments("locked", L("OPT_LOCK"), "LOCK_", { false, true })
+  segments("labels", L("OPT_LABELS"), "LABELS_", { false, true })
 
   settings.bottom = y
   function settings.Refresh()
@@ -132,6 +134,7 @@ function UI.BuildSettings(parent, y)
     settings.controls.border.Refresh()
     settings.controls.timer.Refresh()
     settings.controls.locked.Refresh()
+    settings.controls.labels.Refresh()
   end
   Themes.OnChange(settings.Refresh)
   settings.Refresh()
@@ -143,8 +146,9 @@ UI.Options = {}
 local function optionsFrame()
   if UI.Options.frame then return UI.Options.frame end
   local frame = Themes.NewWindow("ShammyPowerOptions", L("OPTIONS_TITLE"), WIDTH, 100)
-  UI.Options.settings = UI.BuildSettings(frame, -38)
-  frame:SetHeight(-UI.Options.settings.bottom + 12)
+  UI.Options.settings = UI.BuildSettings(frame.holder, -2)
+  function frame.Relayout() frame:SetHeight(Themes.Top(frame) - UI.Options.settings.bottom + 12) end
+  frame.Relayout()
   UI.Options.frame = frame
   return frame
 end
@@ -160,17 +164,19 @@ UI.Welcome = {}
 function UI.Welcome.Show()
   if not UI.Welcome.frame then
     local frame = Themes.NewWindow("ShammyPowerWelcome", L("WELCOME_TITLE"), WIDTH, 100)
-    local intro = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    intro:SetPoint("TOPLEFT", frame, "TOPLEFT", LABEL_X, -38)
+    local holder = frame.holder
+    local intro = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    intro:SetPoint("TOPLEFT", holder, "TOPLEFT", LABEL_X, 0)
     intro:SetText(L("WELCOME_INTRO"))
-    local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    hint:SetPoint("TOPLEFT", frame, "TOPLEFT", LABEL_X, -54)
+    local hint = holder:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("TOPLEFT", holder, "TOPLEFT", LABEL_X, -16)
     hint:SetText(L("WELCOME_HINT"))
-    UI.Welcome.settings = UI.BuildSettings(frame, -76)
-    local validate = Themes.NewButton(frame, L("WELCOME_OK"), 110, 24)
-    validate:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -LABEL_X, UI.Welcome.settings.bottom - 4)
+    UI.Welcome.settings = UI.BuildSettings(holder, -38)
+    local validate = Themes.NewButton(holder, L("WELCOME_OK"), 120, 24)
+    validate:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -LABEL_X, UI.Welcome.settings.bottom - 4)
     validate:SetScript("OnClick", UI.Welcome.Validate)
-    frame:SetHeight(-UI.Welcome.settings.bottom + 44)
+    function frame.Relayout() frame:SetHeight(Themes.Top(frame) - UI.Welcome.settings.bottom + 42) end
+    frame.Relayout()
     -- Fermer par la croix ou Échap vaut validation : l'accueil ne revient pas.
     frame:SetScript("OnHide", function() ns.db.welcomed = true end)
     UI.Welcome.frame = frame

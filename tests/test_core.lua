@@ -4,7 +4,7 @@ local function test(n, f) T[#T + 1] = { n, f } end
 test("defaults_filled", function()
   ShammyPowerDB = { foo = 1 }
   local ns = stub.load()
-  eq(ns.db.theme, "natif")
+  eq(ns.db.theme, "forever")
   eq(ns.db.iconSize, 38)
   eq(ns.db.border, "carree")
   eq(ns.db.timer, "icone")
@@ -24,9 +24,11 @@ end)
 
 test("removed_themes_fall_back_to_native", function()
   ShammyPowerDB = { theme = "epure" }
-  eq(stub.load().db.theme, "natif")
-  ShammyPowerDB = { theme = "forever" }
-  eq(stub.load().db.theme, "natif")
+  eq(stub.load().db.theme, "forever")
+  ShammyPowerDB = { theme = "natif" }
+  eq(stub.load().db.theme, "forever", "l'ancien defaut devient le nouveau defaut")
+  ShammyPowerDB = { theme = "vanilla" }
+  eq(stub.load().db.theme, "vanilla")
 end)
 
 test("shaman_flag", function()

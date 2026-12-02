@@ -7,8 +7,6 @@ local P = { set = "elements", rows = {} }
 ns.UI.Panneau = P
 
 local CALL_SPELL = { elements = 66842, ancetres = 66843, esprits = 66844 }
-local WIDTH, LEFT, NAME_W, CELL_W, ICON, ROW_H, TOP = 540, 14, 150, 92, 36, 68, -64
-local COVER_ICON = 30
 
 local draft = {} -- draft[nom][élément] = id choisi dans le panneau, pas encore envoyé
 
@@ -37,9 +35,10 @@ end
 
 function P.Model()
   local set, list = P.set, virtual()
-  local dup = {}
+  local dup, dupKeys = {}, {}
   local duplicates = Coverage.Duplicates(list, set)
   for _, d in ipairs(duplicates) do
+    dupKeys[d.key] = true
     for _, name in ipairs(d.names) do
       dup[name] = dup[name] or {}
       dup[name][d.element] = true
@@ -61,7 +60,7 @@ function P.Model()
     end
     rows[#rows + 1] = row
   end
-  return { set = set, rows = rows, line = Coverage.Line(list, set), duplicates = #duplicates, dirty = dirty,
+  return { set = set, rows = rows, line = Coverage.Line(list, set), duplicates = #duplicates, dupKeys = dupKeys, dirty = dirty,
     canSend = Comm.CanSend("player"), from = consigne and consigne.from or nil }
 end
 
@@ -132,87 +131,58 @@ function P.SetSet(set)
 end
 
 -- Affichage ---------------------------------------------------------------
+-- Tailles fixes : une ligne par chaman de hauteur constante, rien ne bouge selon les noms.
+local WIDTH, LEFT, NAME_W, ICON, HEAD = 440, 12, 112, 34, 16
+local CELL_W = (WIDTH - 2 * LEFT - NAME_W) / 4
+local COVER_ICON, LABEL_H, FLY_ICON = 28, 13, 30
+
+local function rowHeight() return ns.db.labels and 56 or 42 end
+
 local function closeFlyout()
   if P.flyout then
     P.flyout:Hide()
     P.flyout.entries = {}
+    P.flyout.name, P.flyout.element = nil, nil
   end
 end
 
 local function openFlyout(name, element, anchor, alignRight)
   local fly = P.flyout
   if fly:IsShown() and fly.name == name and fly.element == element then return closeFlyout() end
-  fly.name, fly.element, fly.entries = name, element, {}
   local choices = P.Choices(name, element)
   if #choices == 0 then return closeFlyout() end
+  fly.name, fly.element, fly.entries = name, element, {}
   for i, choice in ipairs(choices) do
     local item = fly.items[i]
     if not item then
-      item = CreateFrame("Button", nil, fly)
-      item:SetSize(196, 28)
-      item.icon = Themes.NewIcon(item)
-      item.icon:SetPoint("LEFT", item, "LEFT", 2, 0)
-      item.icon:EnableMouse(false)
-      item.text = item:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-      item.text:SetPoint("LEFT", item.icon, "RIGHT", 6, 0)
-      item.text:SetJustifyH("LEFT")
-      local highlight = item:CreateTexture(nil, "HIGHLIGHT")
-      highlight:SetAllPoints(item)
-      highlight:SetTexture("Interface\\Buttons\\WHITE8x8")
-      highlight:SetVertexColor(1, 1, 1, 0.12)
+      item = Themes.NewIcon(fly)
+      ns.UI.SpellTooltip(item)
       fly.items[i] = item
     end
-    item:ClearAllPoints()
-    item:SetPoint("TOPLEFT", fly, "TOPLEFT", 4, -4 - (i - 1) * 28)
-    item.icon.state = choice.current and "sel" or nil
-    Themes.StyleIcon(item.icon, element, 24)
-    ns.UI.SetIconSpell(item.icon, choice.id)
-    item.text:SetText(Data.Name(choice.id) .. (choice.taken and ("  |cffe24b4a" .. L("TAKEN") .. "|r") or ""))
+    item.state = choice.current and "sel" or nil
+    Themes.StyleIcon(item, element, FLY_ICON)
+    ns.UI.SetIconSpell(item, choice.id)
+    item.want:SetVertexColor(0.88, 0.23, 0.2, 1)
+    item.want:SetShown(choice.taken)
+    item.tip, item.tipColor = choice.taken and L("TAKEN") or nil, "bad"
     item:SetScript("OnClick", function()
       closeFlyout()
       P.Pick(name, element, choice.id)
     end)
+    item:ClearAllPoints()
+    item:SetPoint("TOP", fly, "TOP", 0, -4 - (i - 1) * (FLY_ICON + 4))
     item:Show()
     fly.entries[i] = item
   end
   for i = #choices + 1, #fly.items do fly.items[i]:Hide() end
-  fly:SetSize(204, 8 + #choices * 28)
+  fly:SetSize(FLY_ICON + 8, 4 + #choices * (FLY_ICON + 4))
   fly:ClearAllPoints()
   if alignRight then
-    fly:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -2)
+    fly:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 2, -4)
   else
-    fly:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+    fly:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", -2, -4)
   end
-  Themes.StyleFrame(fly)
   fly:Show()
-end
-
-local function newRow(index)
-  local frame = P.frame
-  local row = { frame = CreateFrame("Frame", nil, frame), cells = {} }
-  row.frame:SetSize(WIDTH - 2 * LEFT, ROW_H)
-  row.frame:SetPoint("TOPLEFT", frame, "TOPLEFT", LEFT, TOP - (index - 1) * ROW_H)
-  row.name = row.frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  row.name:SetPoint("TOPLEFT", row.frame, "TOPLEFT", 0, -8)
-  row.sub = row.frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  row.sub:SetPoint("TOPLEFT", row.frame, "TOPLEFT", 0, -24)
-  row.noAddon = row.frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  row.noAddon:SetPoint("LEFT", row.frame, "LEFT", NAME_W + 8, 0)
-  row.noAddon:SetText(L("NO_ADDON"))
-  for i, element in ipairs(Data.DISPLAY) do
-    local cell = { icon = Themes.NewIcon(row.frame) }
-    cell.icon:SetPoint("TOP", row.frame, "TOPLEFT", NAME_W + (i - 0.5) * CELL_W, -2)
-    ns.UI.SpellTooltip(cell.icon)
-    cell.label = row.frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    cell.label:SetPoint("TOP", cell.icon, "BOTTOM", 0, -2)
-    cell.label:SetWidth(CELL_W - 4)
-    cell.label:SetHeight(24)
-    cell.label:SetJustifyV("TOP")
-    cell.icon:SetScript("OnClick", function(self) openFlyout(row.who, element, self, i > 2) end)
-    row.cells[element] = cell
-  end
-  P.rows[index] = row
-  return row
 end
 
 local function shortName(id)
@@ -220,18 +190,67 @@ local function shortName(id)
   return (name:gsub("^Totem d[e'u]s? ?", ""):gsub(" Totem$", ""):gsub("^%l", string.upper))
 end
 
+local function newRow(index)
+  local holder = P.frame.holder
+  local row = { frame = CreateFrame("Frame", nil, holder), cells = {} }
+  row.frame:SetWidth(WIDTH - 2 * LEFT)
+  row.name = row.frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  row.name:SetPoint("BOTTOMLEFT", row.frame, "LEFT", 0, 1)
+  row.name:SetWidth(NAME_W - 4)
+  row.name:SetJustifyH("LEFT")
+  row.name:SetWordWrap(false)
+  row.sub = row.frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  row.sub:SetPoint("TOPLEFT", row.frame, "LEFT", 0, -1)
+  row.sub:SetWidth(NAME_W - 4)
+  row.sub:SetJustifyH("LEFT")
+  row.sub:SetWordWrap(false)
+  row.noAddon = row.frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  row.noAddon:SetPoint("LEFT", row.frame, "LEFT", NAME_W + 8, 0)
+  row.noAddon:SetText(L("NO_ADDON"))
+  for i, element in ipairs(Data.DISPLAY) do
+    local cell = { icon = Themes.NewIcon(row.frame) }
+    ns.UI.SpellTooltip(cell.icon)
+    cell.label = row.frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    cell.label:SetPoint("TOP", cell.icon, "BOTTOM", 0, -2)
+    cell.label:SetSize(CELL_W - 4, LABEL_H)
+    cell.label:SetWordWrap(false)
+    cell.x = NAME_W + (i - 0.5) * CELL_W
+    cell.icon:SetScript("OnClick", function(self) openFlyout(row.who, element, self, i > 2) end)
+    row.cells[element] = cell
+  end
+  P.rows[index] = row
+  return row
+end
+
 function P.Render()
   if not (P.frame and P.frame:IsShown()) then return end
   closeFlyout()
   local model = P.Model()
+  local t = Themes.Get()
+  local holder, labels, rowH = P.frame.holder, ns.db.labels, rowHeight()
+
   local call = Data.Name(CALL_SPELL[model.set])
   if not call or call == tostring(CALL_SPELL[model.set]) then call = L("SET_" .. model.set) end
-  P.frame.title:SetText("Shammy Power · " .. call)
-  for _, set in ipairs(Data.SETS) do
-    P.tabs[set].selected = set == model.set
-    Themes.StyleButton(P.tabs[set])
+  Themes.SetTitle(P.frame, "Shammy Power · " .. call)
+
+  -- Onglets : sous la fenêtre en Forever (comme les fenêtres du jeu), en haut sinon.
+  local bottom = t.modern and P.frame.modern ~= nil and #P.bottomTabs == #Data.SETS
+  for i, set in ipairs(Data.SETS) do
+    local top = P.tabs[set]
+    top:SetShown(not bottom)
+    top.selected = set == model.set
+    Themes.StyleButton(top)
+    local tab = P.bottomTabs[i]
+    if tab then
+      tab:SetShown(bottom)
+      if set == model.set then
+        if PanelTemplates_SelectTab then pcall(PanelTemplates_SelectTab, tab) end
+      elseif PanelTemplates_DeselectTab then
+        pcall(PanelTemplates_DeselectTab, tab)
+      end
+    end
   end
-  Themes.Text(P.tip, true)
+
   for i, element in ipairs(Data.DISPLAY) do
     P.headers[i]:SetTextColor(unpack(Themes.ELEMENT_COLORS[element]))
   end
@@ -239,20 +258,26 @@ function P.Render()
   for i, data in ipairs(model.rows) do
     local row = P.rows[i] or newRow(i)
     row.who = data.name
+    row.frame:SetHeight(rowH)
+    row.frame:ClearAllPoints()
+    row.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", LEFT, -HEAD - (i - 1) * rowH)
     row.name:SetText(data.name)
     row.name:SetTextColor(0, 0.44, 0.87, 1)
     row.sub:SetText(L("GROUP", data.subgroup or 1) .. (data.me and (" · " .. L("YOU")) or ""))
     row.noAddon:SetShown(not data.cells)
+    local iconY = labels and -(rowH - ICON - 2 - LABEL_H) / 2 or -(rowH - ICON) / 2
     for _, element in ipairs(Data.DISPLAY) do
       local cell, info = row.cells[element], data.cells and data.cells[element]
       cell.icon:SetShown(info ~= nil)
-      cell.label:SetShown(info ~= nil)
+      cell.label:SetShown(info ~= nil and labels)
       if info then
+        cell.icon:ClearAllPoints()
+        cell.icon:SetPoint("TOP", row.frame, "TOPLEFT", cell.x, iconY)
         cell.icon.state = (info.dup and "dup") or (info.differs and "diff") or nil
         Themes.StyleIcon(cell.icon, element, ICON)
         ns.UI.SetIconSpell(cell.icon, info.id)
         cell.label:SetText(info.id ~= 0 and shortName(info.id) or L("EMPTY"))
-        if info.dup then cell.label:SetTextColor(0.89, 0.29, 0.29, 1) else Themes.Text(cell.label, true) end
+        if info.dup then cell.label:SetTextColor(0.88, 0.35, 0.31, 1) else Themes.Text(cell.label, true) end
       end
     end
     row.frame:Show()
@@ -260,106 +285,138 @@ function P.Render()
   for i = #model.rows + 1, #P.rows do P.rows[i].frame:Hide() end
   P.empty:SetShown(#model.rows == 0)
 
-  local y = TOP - math.max(#model.rows, 1) * ROW_H - 6
-  P.coverTitle:ClearAllPoints()
-  P.coverTitle:SetPoint("TOPLEFT", P.frame, "TOPLEFT", LEFT, y)
-  Themes.Text(P.coverTitle, true)
-  y = y - 18
+  -- Couverture : une icône par totem de buff, une ligne fixe dessous.
+  local y = -HEAD - math.max(#model.rows, 1) * rowH - 8
+  P.separator:ClearAllPoints()
+  P.separator:SetPoint("TOPLEFT", holder, "TOPLEFT", LEFT, y + 4)
+  P.separator:SetPoint("TOPRIGHT", holder, "TOPLEFT", WIDTH - LEFT, y + 4)
+  P.separator:SetVertexColor(unpack(t.flat and t.flat.edge or { 0.5, 0.5, 0.5, 0.4 }))
   local step = (WIDTH - 2 * LEFT) / math.max(#model.line, 1)
-  local lines = 1
   for i, item in ipairs(model.line) do
     local c = P.cover[i]
     if not c then
-      c = { icon = Themes.NewIcon(P.frame) }
+      c = { icon = Themes.NewIcon(holder) }
       ns.UI.SpellTooltip(c.icon)
-      c.label = P.frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      c.label = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
       c.label:SetPoint("TOP", c.icon, "BOTTOM", 0, -2)
-      c.label:SetWidth(step - 2)
-      c.label:SetJustifyV("TOP")
+      c.label:SetSize(step - 2, LABEL_H)
+      c.label:SetWordWrap(false)
       P.cover[i] = c
     end
     c.icon.state = nil
     Themes.StyleIcon(c.icon, item.element, COVER_ICON)
     ns.UI.SetIconSpell(c.icon, Data.TOTEMS[item.key].id)
     c.icon.tex:SetDesaturated(not item.covered)
-    c.icon:SetAlpha(item.covered and 1 or 0.35)
+    c.icon:SetAlpha(item.covered and 1 or 0.4)
     c.icon:ClearAllPoints()
-    c.icon:SetPoint("TOP", P.frame, "TOPLEFT", LEFT + (i - 0.5) * step, y)
-    c.label:SetText(item.covered and table.concat(item.by, "\n") or L("NOBODY"))
-    Themes.Text(c.label, not item.covered)
-    lines = math.max(lines, #item.by)
+    c.icon:SetPoint("TOP", holder, "TOPLEFT", LEFT + (i - 0.5) * step, y)
+    c.icon.tip, c.icon.tipColor = item.covered and table.concat(item.by, ", ") or nil, "info"
+    if #item.by == 0 then
+      c.label:SetText(L("NOBODY"))
+      Themes.Text(c.label, true)
+      c.label:SetAlpha(0.6)
+    elseif #item.by == 1 then
+      c.label:SetText(item.by[1])
+      Themes.Text(c.label)
+      c.label:SetAlpha(1)
+    else
+      c.label:SetText(L("N_SHAMANS", #item.by))
+      c.label:SetAlpha(1)
+      if model.dupKeys[item.key] then c.label:SetTextColor(0.88, 0.35, 0.31, 1) else Themes.Text(c.label) end
+    end
   end
-  y = y - COVER_ICON - 6 - lines * 12 - 6
+  y = y - COVER_ICON - 2 - LABEL_H - 10
+
+  local buttonW = (WIDTH - 2 * LEFT - 8) / 2
+  P.fix:ClearAllPoints()
+  P.fix:SetPoint("TOPLEFT", holder, "TOPLEFT", LEFT, y)
+  P.fix:SetWidth(model.canSend and buttonW or (WIDTH - 2 * LEFT))
+  P.send:ClearAllPoints()
+  P.send:SetPoint("TOPLEFT", holder, "TOPLEFT", LEFT + buttonW + 8, y)
+  P.send:SetWidth(buttonW)
+  P.send:SetShown(model.canSend)
+  y = y - 24 - 6
 
   P.warn:ClearAllPoints()
-  P.warn:SetPoint("TOPLEFT", P.frame, "TOPLEFT", LEFT, y)
-  if model.duplicates > 0 then
-    P.warn:SetText(L("DUP_WARN"))
-    P.warn:SetTextColor(0.89, 0.29, 0.29, 1)
-  else
-    local hasDiff = false
-    for _, r in ipairs(model.rows) do
-      for _, cell in pairs(r.cells or {}) do
-        if cell.differs then hasDiff = true end
-      end
-    end
-    if hasDiff then
-      P.warn:SetText(L("DIFF_HINT", model.from))
-      P.warn:SetTextColor(0.94, 0.62, 0.15, 1)
-    else
-      P.warn:SetText(L("NO_DUP"))
-      P.warn:SetTextColor(0.49, 0.81, 0.54, 1)
+  P.warn:SetPoint("TOPLEFT", holder, "TOPLEFT", LEFT, y)
+  P.warn:SetWidth(WIDTH - 2 * LEFT)
+  local hasDiff = false
+  for _, r in ipairs(model.rows) do
+    for _, cell in pairs(r.cells or {}) do
+      if cell.differs then hasDiff = true end
     end
   end
-  y = y - 22
+  if P.sentAt and not model.dirty and model.duplicates == 0 then
+    P.warn:SetText(L("SENT"))
+    P.warn:SetTextColor(0.49, 0.81, 0.54, 1)
+  elseif model.duplicates > 0 then
+    P.warn:SetText(L("DUP_WARN"))
+    P.warn:SetTextColor(0.88, 0.35, 0.31, 1)
+  elseif hasDiff then
+    P.warn:SetText(L("DIFF_HINT", model.from))
+    P.warn:SetTextColor(0.94, 0.63, 0.13, 1)
+  else
+    P.warn:SetText(L("NO_DUP"))
+    P.warn:SetTextColor(0.49, 0.81, 0.54, 1)
+  end
+  y = y - 14
 
-  P.fix:ClearAllPoints()
-  P.fix:SetPoint("TOPLEFT", P.frame, "TOPLEFT", LEFT, y)
-  P.send:ClearAllPoints()
-  P.send:SetPoint("LEFT", P.fix, "RIGHT", 8, 0)
-  P.send:SetShown(model.canSend)
-  P.sent:SetText(P.sentAt and not model.dirty and L("SENT") or "")
-  Themes.Text(P.sent, true)
-  P.frame:SetHeight(-y + 24 + 14)
+  P.frame:SetHeight(Themes.Top(P.frame) - y + 10)
 end
 
 local function build()
   local frame = Themes.NewWindow("ShammyPowerPanel", "Shammy Power", WIDTH, 300)
   P.frame = frame
-  P.tabs, P.headers, P.cover = {}, {}, {}
+  local holder = frame.holder
+  P.tabs, P.headers, P.cover, P.bottomTabs = {}, {}, {}, {}
   for i, set in ipairs(Data.SETS) do
-    local tab = Themes.NewButton(frame, L("SET_" .. set), 76, 18)
+    local tab = Themes.NewButton(frame.body, L("SET_" .. set), 76, 18, "flat")
     tab:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -34 - (3 - i) * 80, -10)
     tab:SetScript("OnClick", function() P.SetSet(set) end)
     P.tabs[set] = tab
   end
-  P.tip = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  P.tip:SetPoint("TOPLEFT", frame, "TOPLEFT", LEFT, -44)
-  P.tip:SetWidth(NAME_W)
-  P.tip:SetJustifyH("LEFT")
-  P.tip:SetText(L("PANEL_TIP"))
+  -- Onglets du jeu sous la fenêtre (thème Forever), si le client a le modèle.
+  for i, set in ipairs(Data.SETS) do
+    local good, tab = pcall(CreateFrame, "Button", "ShammyPowerPanelTab" .. i, frame, "PanelTabButtonTemplate")
+    if not good or not tab then
+      Themes.missing.PanelTabButtonTemplate = true
+      P.bottomTabs = {}
+      break
+    end
+    tab:SetText(L("SET_" .. set))
+    if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, tab, 0) end
+    if i == 1 then
+      tab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 12, 2)
+    else
+      tab:SetPoint("TOPLEFT", P.bottomTabs[i - 1], "TOPRIGHT", 3, 0)
+    end
+    tab:SetScript("OnClick", function() P.SetSet(set) end)
+    P.bottomTabs[i] = tab
+  end
   for i, element in ipairs(Data.DISPLAY) do
-    local header = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    header:SetPoint("TOP", frame, "TOPLEFT", LEFT + NAME_W + (i - 0.5) * CELL_W, -46)
+    local header = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    header:SetPoint("TOP", holder, "TOPLEFT", LEFT + NAME_W + (i - 0.5) * CELL_W, 0)
     header:SetText(L("EL_" .. element))
     P.headers[i] = header
   end
-  P.empty = frame:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-  P.empty:SetPoint("TOPLEFT", frame, "TOPLEFT", LEFT, TOP - 20)
+  P.empty = holder:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+  P.empty:SetPoint("TOPLEFT", holder, "TOPLEFT", LEFT, -HEAD - 12)
   P.empty:SetText(L("NO_SHAMAN"))
-  P.coverTitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  P.coverTitle:SetText(L("COVERAGE"))
-  P.warn = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  P.fix = Themes.NewButton(frame, L("FIX"), 170, 24)
+  P.separator = holder:CreateTexture(nil, "ARTWORK")
+  P.separator:SetTexture("Interface\\Buttons\\WHITE8x8")
+  P.separator:SetHeight(1)
+  P.warn = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  P.warn:SetJustifyH("LEFT")
+  P.warn:SetWordWrap(false)
+  P.fix = Themes.NewButton(holder, L("FIX"), 200, 24)
   P.fix:SetScript("OnClick", P.Auto)
-  P.send = Themes.NewButton(frame, L("SEND"), 170, 24)
+  P.send = Themes.NewButton(holder, L("SEND"), 200, 24)
   P.send:SetScript("OnClick", P.Send)
-  P.sent = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  P.sent:SetPoint("LEFT", P.send, "RIGHT", 10, 0)
 
-  P.flyout = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+  P.flyout = CreateFrame("Frame", nil, holder, "BackdropTemplate")
   P.flyout:SetFrameStrata("TOOLTIP")
   P.flyout.items, P.flyout.entries = {}, {}
+  Themes.Register(P.flyout)
   P.flyout:Hide()
   frame:SetScript("OnHide", closeFlyout)
 end
