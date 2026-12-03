@@ -1,0 +1,69 @@
+name: CurseForge
+
+# Envoie Shammy Power sur CurseForge à partir d'un tag : v0.1.0 (Release), v0.1.0-beta (Beta), v0.1.0-alpha (Alpha).
+# Le tag doit reprendre la version du .toc ; le texte des changements vient de CHANGELOG.md (section « ## <version> »).
+# Réglages du dépôt : secret CF_API_TOKEN (Settings > Secrets and variables > Actions) ;
+# numéro du projet dans le .toc (## X-Curse-Project-ID) ou dans la variable CF_PROJECT_ID.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      release_type:
+        description: Type de fichier
+        type: choice
+        options: [release, beta, alpha]
+        default: beta
+      dry_run:
+        description: Essai à blanc (prépare le zip sans l'envoyer)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: curseforge-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # Rien ne part si un test échoue
+      - name: Tests de l'addon
+        run: |
+          pip install -q lupa
+          python3 tests/run.py
+      - name: Zip (le dossier ShammyPower seul)
+        run: |
+          VERSION=$(sed -n 's/^## Version: *//p' ShammyPower/ShammyPower.toc | tr -d '\r')
+          mkdir -p dist
+          zip -qr "dist/ShammyPower-$VERSION.zip" ShammyPower
+          echo "ZIP=dist/ShammyPower-$VERSION.zip" >> "$GITHUB_ENV"
+      - name: Envoi
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          RELEASE_TYPE: ${{ inputs.release_type }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ -n "$TAG" ]; then
+            set -- --tag "$TAG"
+          else
+            set -- --type "$RELEASE_TYPE"
+            if [ "$DRY_RUN" = "true" ]; then set -- "$@" --dry-run; fi
+          fi
+          node scripts/curseforge.mjs "$@" --zip "$ZIP" --out "$RUNNER_TEMP/curseforge"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: curseforge
+          path: ${{ runner.temp }}/curseforge
+          retention-days: 14
