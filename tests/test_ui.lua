@@ -104,6 +104,21 @@ test("bandeau_timer_ignores_secret_values", function()
   eq(ns.UI.Bandeau.TimeLeft("air"), nil)
 end)
 
+test("bandeau_above_quest_tracker", function()
+  local ns = setup()
+  local order = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5 }
+  ok(order[ns.UI.Bandeau.frame:GetFrameStrata()] >= 4, "au-dessus du suivi de quetes et des cadres d'unites")
+end)
+
+test("bandeau_tabs_wide_enough", function()
+  local ns = setup()
+  for _, set in ipairs({ "elements", "ancetres", "esprits" }) do
+    ok(ns.UI.Bandeau.tabs[set]:GetWidth() >= 64, "onglet assez large pour Ancestors / Ancêtres")
+  end
+  ns.Themes.Set("iconSize", 30)
+  ok(ns.UI.Bandeau.tabs.ancetres:GetWidth() >= 64, "meme en petite taille")
+end)
+
 test("bandeau_drag_moves_and_saves", function()
   local ns = setup()
   local B = ns.UI.Bandeau

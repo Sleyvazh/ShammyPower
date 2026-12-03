@@ -158,7 +158,8 @@ end
 
 local function layout()
   local frame, size = B.frame, ns.db.iconSize
-  local width = math.max(PAD * 2 + 4 * size + 3 * GAP, 200)
+  -- Assez large pour que « Ancestors » / « Ancêtres » tienne dans son onglet.
+  local width = math.max(PAD * 2 + 4 * size + 3 * GAP, 228)
   frame:SetSize(width, PAD * 2 + 20 + 6 + size + 8 + 14 + 6 + 22)
   local stripW = width - 2 * PAD
   B.strip:ClearAllPoints()
@@ -228,7 +229,8 @@ end
 local function build()
   local frame = CreateFrame("Frame", "ShammyPowerBandeau", UIParent, "BackdropTemplate")
   B.frame = frame
-  frame:SetFrameStrata("MEDIUM")
+  -- Au-dessus du suivi de quêtes et des cadres d'unités, sous les fenêtres de l'addon.
+  frame:SetFrameStrata("HIGH")
   frame:SetClampedToScreen(true)
   frame:SetMovable(true)
   frame:EnableMouse(true)
