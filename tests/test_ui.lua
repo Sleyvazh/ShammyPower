@@ -229,6 +229,32 @@ test("bandeau_flyout_in_combat_prints", function()
   eq(#stub.protectedCalls, 0)
 end)
 
+test("flyout_not_anchored_to_an_icon", function()
+  local ns = setup()
+  local B = ns.UI.Bandeau
+  B.icons.water:GetScript("OnClick")(B.icons.water)
+  local _, rel = B.flyout:GetPoint(1)
+  eq(rel, B.frame, "le menu securise s'accroche au bandeau, jamais a une icone qu'on redimensionne")
+end)
+
+test("no_resize_in_combat", function()
+  local ns = setup()
+  local B = ns.UI.Bandeau
+  B.icons.earth:GetScript("OnClick")(B.icons.earth)
+  B.icons.earth:GetScript("OnClick")(B.icons.earth)
+  stub.fire("PLAYER_REGEN_DISABLED")
+  stub.combat = true
+  stub.sizeInCombat = 0
+  stub.fire("GROUP_ROSTER_UPDATE")
+  stub.fire("UPDATE_MULTI_CAST_ACTIONBAR")
+  stub.receive("Rehgar", "1|S|10479,10442,10497,10601|0,0,0,0|0,0,0,0|10442")
+  ns.Themes.Set("iconSize", 46)
+  eq(stub.sizeInCombat, 0, "aucun redimensionnement en combat")
+  stub.combat = false
+  stub.fire("PLAYER_REGEN_ENABLED")
+  eq(B.icons.earth:GetWidth(), 46, "applique a la fin du combat")
+end)
+
 test("bandeau_flyout_closes_entering_combat", function()
   local ns = setup()
   local B = ns.UI.Bandeau

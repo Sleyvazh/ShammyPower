@@ -130,7 +130,13 @@ function B.OpenFlyout(element)
   if #ids == 0 then return closeFlyout() end
   fly:SetSize(FLY_ICON + 8, 8 + #ids * (FLY_ICON + 4) - 4)
   fly:ClearAllPoints()
-  fly:SetPoint("TOP", B.icons[element], "BOTTOM", 0, -4)
+  -- Accroché au bandeau (pas à l'icône) : une icône redimensionnée ne doit jamais tirer sur un cadre sécurisé.
+  local size, left = ns.db.iconSize, (B.frame:GetWidth() - (4 * ns.db.iconSize + 3 * GAP)) / 2
+  local index
+  for i, e in ipairs(Data.DISPLAY) do
+    if e == element then index = i end
+  end
+  fly:SetPoint("TOP", B.frame, "TOPLEFT", left + (index - 1) * (size + GAP) + size / 2, -PAD - 26 - size - 4)
   fly:Show()
 end
 

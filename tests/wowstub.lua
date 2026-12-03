@@ -50,6 +50,7 @@ function Frame:ClearAllPoints() if guard(self, "ClearAllPoints") then return end
 function Frame:GetPoint(i) local p = self.points[i or 1]; if p then return unpack(p) end end
 function Frame:GetNumPoints() return #self.points end
 function Frame:SetSize(w, h)
+  if stub.combat then stub.sizeInCombat = (stub.sizeInCombat or 0) + 1 end
   self.width, self.height = w, h
   if self.scripts.OnSizeChanged then self.scripts.OnSizeChanged(self, w, h) end
 end

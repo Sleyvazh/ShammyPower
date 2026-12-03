@@ -505,7 +505,9 @@ end
 function Themes.StyleIcon(icon, element, size)
   local t = Themes.Get()
   size = size or (ns.db and ns.db.iconSize) or 38
-  icon:SetSize(size, size)
+  -- Jamais de redimensionnement en combat (une icône peut être liée à un cadre sécurisé) ;
+  -- le bandeau et le panneau se remettent à jour à la fin du combat.
+  if not InCombatLockdown() and (icon:GetWidth() ~= size or icon:GetHeight() ~= size) then icon:SetSize(size, size) end
   local shape = ns.db and ns.db.border or "carree"
   if shape == "rognee" or t.modern then icon.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) else icon.tex:SetTexCoord(0, 1, 0, 1) end
   if icon.tex.AddMaskTexture and icon.CreateMaskTexture then

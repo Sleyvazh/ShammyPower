@@ -191,7 +191,10 @@ end
 
 local function onConsigne(sender, parts)
   if not Comm.CanSend(sender) then return end
-  local seq = tonumber(parts[3])
+  -- Numéro de consigne : entier simple, pas plus d'un jour dans le futur (sinon un seul envoi
+  -- farfelu bloquerait toutes les consignes suivantes).
+  local seq = (parts[3] or ""):match("^%d+$") and tonumber(parts[3])
+  if seq and (seq >= 2 ^ 53 or seq > (time() + 86400) * 100 + 99) then seq = nil end
   local i, n = (parts[4] or ""):match("^(%d+)/(%d+)$")
   i, n = tonumber(i), tonumber(n)
   local set, name, r = parts[5], parts[6], parseRow(parts[7])
@@ -290,6 +293,7 @@ end
 local function forget()
   if channel() or next(Comm.consignes) == nil then return end
   for set in pairs(Comm.consignes) do Comm.consignes[set] = nil end
+  highest = 0
   buffers = {}
   notify()
 end
