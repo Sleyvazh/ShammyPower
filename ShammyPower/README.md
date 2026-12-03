@@ -1,15 +1,21 @@
 # Shammy Power
 
-Répartition des totems entre chamans pour WoW Forever (interface 16001). Version de test 0.1.0-beta.
+Totem coordination for shamans on **WoW Forever** (beta).
 
-- `/shammy` : ouvre le panneau de répartition (tous les joueurs ; les chamans, le chef et ses assistants peuvent envoyer une consigne).
-- `/shammy options` : apparence (thème, taille des icônes, bordure, durée restante).
-- Chaque chaman a un bandeau : ses quatre totems, la consigne reçue et le bouton « Appliquer » qui l'écrit dans son ensemble de totems (hors combat).
-- L'addon ne pose aucun totem : les chamans gardent la barre de totems du jeu.
+Every shaman in the group or raid sees the totem sets of the others, duplicates are flagged in red, and the coverage row shows which buff totems are placed and by whom. The raid leader, an assistant or any shaman can send an assignment; each shaman applies it to the game's own totem bar in one or two clicks, out of combat.
 
-Français sur un client français, anglais sinon.
+- `/shammy` — assignment panel (everyone; shamans, the leader and assistants can send).
+- `/shammy options` — appearance (also in Options › AddOns › Shammy Power).
+- `/shammy diag` — lists Forever skin pieces missing from the game.
+- Shaman banner: your four totems, the assignment, time left, "Apply". Click an icon to pick another totem.
+- Shamans without the addon: pick their totems in the panel and whisper them (spell links show in their own language).
+- Themes: Forever (default), Vanilla, Elemental, EllesmereUI (follows your EllesmereUI skin settings).
+- English or French, following the game client.
+
+Test commands (beta): `/shammy sonde`, `/shammy sonde talents`, `/shammy essai`.
 
 ---
 
-Shaman totem assignments for WoW Forever. `/shammy` opens the assignment panel, `/shammy options` the appearance settings.
-Each shaman gets a small banner with the assigned totems and an "Apply" button that writes them into the game's own totem set (out of combat).
+Répartition des totems entre chamans pour **WoW Forever** (bêta). `/shammy` ouvre le panneau, `/shammy options` l'apparence. Chaque chaman voit les ensembles des autres, les doublons sont en rouge, et le chef, un assistant ou un chaman peut envoyer une consigne que chacun applique hors combat à sa barre de totems.
+
+License: MIT.

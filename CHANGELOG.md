@@ -1,3 +1,15 @@
+## 0.1.0 (beta)
+
+First public beta for WoW Forever.
+
+- Assignment panel (/shammy): every shaman's three totem sets, duplicates in red, buff-totem coverage, auto-fix of duplicates, send an assignment (shamans, leader, assistants).
+- Shaman banner: current set, orange frame when a totem doesn't follow the assignment, icon menu to change a totem, time left, "Apply" button (out of combat).
+- Shamans without the addon: pick their totems and whisper them, with spell links.
+- Themes: Forever (default), Vanilla, Elemental, EllesmereUI. Settings in /shammy options and Options › AddOns.
+- English and French.
+
+Première bêta publique pour WoW Forever : panneau de répartition, bandeau du chaman, messages privés aux chamans sans addon, quatre thèmes, anglais et français.
+
 ## 0.1.5-beta
 
 - Textes coupés corrigés : dans les thèmes Vanilla, Élémentaire et EllesmereUI, les onglets du panneau ont leur propre rangée sous le titre ; le bouton « Réglages » est dans la colonne des noms ; aucun libellé ne déborde de son bouton ni ne passe à la ligne.
