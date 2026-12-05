@@ -420,15 +420,73 @@ function Themes.SetTitle(frame, text)
   if frame.title then frame.title:SetText(text) end
 end
 
+-- Fond et bordure d'un cadre dessiné, d'après le thème et les réglages d'apparence.
+local VANILLA_EDGE = { thin = 12, normal = 16, thick = 20 }
+local FLAT_EDGE = { thin = 1, normal = 2, thick = 3, auto = 1 }
+function Themes.Backdrop()
+  local t, border = Themes.Get(), Themes.Look("border")
+  local F = Themes.FLARE
+  if t.flare then
+    local file, size = F.frames, 16
+    if border == "thin" then file, size = F.thin, 8 elseif border == "thick" then file = F.thick end
+    return { bgFile = F.background, edgeFile = border ~= "none" and file or nil, edgeSize = size,
+      insets = { left = 3, right = 3, top = 3, bottom = 3 } }
+  elseif t.key == "vanilla" then
+    return { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+      edgeFile = border ~= "none" and "Interface\\Tooltips\\UI-Tooltip-Border" or nil,
+      tile = true, tileSize = 32, edgeSize = VANILLA_EDGE[border] or 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } }
+  end
+  return { bgFile = WHITE, edgeFile = border ~= "none" and WHITE or nil, edgeSize = FLAT_EDGE[border] or 1 }
+end
+
+function Themes.BgAlpha()
+  local a = Themes.Look("bgAlpha")
+  if type(a) ~= "number" then return Themes.Get().bg[4] or 1 end
+  return a
+end
+
+local function paintBackdrop(frame)
+  local t = Themes.Get()
+  frame:SetBackdrop(Themes.Backdrop())
+  if frame.SetBackdropColor then
+    local bg = t.bg
+    frame:SetBackdropColor(bg[1], bg[2], bg[3], Themes.BgAlpha())
+    frame:SetBackdropBorderColor(unpack(Themes.BorderColor()))
+  end
+end
+
+-- Échelle : seulement pour les cadres posés sur l'écran (pas leurs enfants), et jamais en combat.
+local function applyScale(frame)
+  if not (frame.SetScale and frame.GetParent and frame:GetParent() == UIParent) then return end
+  local scale = Themes.Look("scale")
+  ns.OutOfCombat("scale:" .. tostring(frame), function()
+    if frame:GetScale() ~= scale then frame:SetScale(scale) end
+  end)
+end
+
+-- En-tête façon FlareUI : sa croix et la ligne sous le titre.
+local function flareHeader(frame, on)
+  if frame.flareClose then frame.flareClose:SetShown(on) end
+  if frame.divider then frame.divider:SetShown(on) end
+end
+
 function Themes.StyleFrame(frame)
   local t = Themes.Get()
+  applyScale(frame)
   if Themes.EUIActive() then
     if frame.modern then frame.modern:Hide() end
+    if frame.modernBg then frame.modernBg:Hide() end
+    flareHeader(frame, false)
     if frame.SetBackdrop then frame:SetBackdrop(nil) end
     euiApply(frame.isWindow and "Shell" or "Panel", frame)
+    -- Réglages de fond ou de bordure choisis : ils passent par-dessus l'habillage d'EllesmereUI.
+    if frame.SetBackdrop and (Themes.Look("bgAlpha") ~= "auto" or Themes.Look("border") ~= "auto") then
+      paintBackdrop(frame)
+    end
     if frame.title then
       frame.title:Show()
       euiApply("Font", frame.title)
+      Themes.Font(frame.title)
     end
     if frame.close then
       frame.close:Show()
@@ -442,23 +500,32 @@ function Themes.StyleFrame(frame)
     return
   end
   local modern = t.modern and frame.modern ~= nil
+  local border = Themes.Look("border")
   if frame.modern then frame.modern:SetShown(modern) end
-  if frame.SetBackdrop then
-    if modern then
-      frame:SetBackdrop(nil)
-    else
-      frame:SetBackdrop(t.backdrop)
-      if frame.SetBackdropColor then
-        frame:SetBackdropColor(unpack(t.bg))
-        frame:SetBackdropBorderColor(unpack(t.edge))
-      end
+  if modern then
+    -- Cadre du jeu : bordure avec ou sans, opacité du fond.
+    local nine, bg = frame.modern.NineSlice, frame.modern.Bg
+    if type(nine) == "table" then nine:SetShown(border ~= "none") end
+    if type(bg) == "table" and bg.SetAlpha then bg:SetAlpha(Themes.BgAlpha()) end
+    if frame.modernBg then
+      frame.modernBg:Show()
+      frame.modernBg:SetVertexColor(0.06, 0.065, 0.075, Themes.BgAlpha())
+      frame.modern:SetShown(border ~= "none")
     end
+  elseif frame.modernBg then
+    frame.modernBg:Hide()
   end
+  if frame.SetBackdrop then
+    if modern then frame:SetBackdrop(nil) else paintBackdrop(frame) end
+  end
+  flareHeader(frame, t.flare and true or false)
   if frame.title then
     frame.title:SetShown(not modern)
-    frame.title:SetTextColor(unpack(t.key == "vanilla" and GOLD or Themes.Accent()))
+    local color = t.key == "vanilla" and GOLD or (t.flare and Themes.FLARE.title) or Themes.Accent()
+    Themes.Font(frame.title)
+    frame.title:SetTextColor(unpack(color))
   end
-  if frame.close then frame.close:SetShown(not modern) end
+  if frame.close then frame.close:SetShown(not modern and not t.flare) end
   if frame.holder then
     frame.holder:ClearAllPoints()
     frame.holder:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -Themes.Top(frame))
@@ -524,6 +591,22 @@ function Themes.NewWindow(name, title, width, height, strata)
   frame.close = CreateFrame("Button", nil, body, "UIPanelCloseButton")
   frame.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
   frame.close:SetScript("OnClick", function() frame:Hide() end)
+  -- Thème Flare : la croix et la ligne de séparation de FlareUI.
+  frame.flareClose = CreateFrame("Button", nil, body)
+  frame.flareClose:SetSize(12, 12)
+  frame.flareClose:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -12, -11)
+  frame.flareClose.tex = frame.flareClose:CreateTexture(nil, "ARTWORK")
+  frame.flareClose.tex:SetAllPoints(frame.flareClose)
+  frame.flareClose.tex:SetTexture(Themes.FLARE.close)
+  frame.flareClose.tex:SetVertexColor(unpack(Themes.FLARE.icon))
+  frame.flareClose:SetScript("OnClick", function() frame:Hide() end)
+  frame.flareClose:SetScript("OnEnter", function(self) self.tex:SetVertexColor(unpack(Themes.FLARE.bronzeHi)) end)
+  frame.flareClose:SetScript("OnLeave", function(self) self.tex:SetVertexColor(unpack(Themes.FLARE.icon)) end)
+  frame.divider = body:CreateTexture(nil, "ARTWORK")
+  frame.divider:SetTexture(Themes.FLARE.divider)
+  frame.divider:SetHeight(8)
+  frame.divider:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -30)
+  frame.divider:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, -30)
   frame.holder = CreateFrame("Frame", nil, body)
   frame.holder:SetSize(width, 1)
   Themes.SetTitle(frame, title)
@@ -543,12 +626,13 @@ function Themes.NewPanel(frame)
     if good then
       modern:SetAllPoints(frame)
       modern:SetFrameLevel(frame:GetFrameLevel() + 1)
-      local bg = modern:CreateTexture(nil, "BACKGROUND")
-      bg:SetPoint("TOPLEFT", modern, "TOPLEFT", 4, -4)
-      bg:SetPoint("BOTTOMRIGHT", modern, "BOTTOMRIGHT", -4, 4)
+      -- Le fond est sur le cadre : la bordure du jeu peut être cachée seule.
+      local bg = frame:CreateTexture(nil, "BACKGROUND")
+      bg:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -4)
+      bg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -4, 4)
       bg:SetTexture(WHITE)
       bg:SetVertexColor(0.06, 0.065, 0.075, 0.96)
-      frame.modern = modern
+      frame.modern, frame.modernBg = modern, bg
     else
       note("NineSliceUtil:ButtonFrameTemplateNoPortrait")
       modern:Hide()
@@ -570,9 +654,64 @@ local function piece(button, key)
   local r = button[key]
   if type(r) == "table" then return r end
 end
--- kind = "action" (bouton rouge du jeu en Forever) ou "flat" (onglets, choix, cartes).
+-- Face grise à bord bronze des listes du client WoW Forever (aussi celle des onglets de FlareUI).
+local FACE = "common-dropdown-c-button"
+local WHITE_TEXT = { 1, 1, 1, 1 }
+
+-- Style « plaque » des onglets et boutons d'action : "face" (Forever), "pill" (Flare) ou nil.
+local function plateStyle(button, t)
+  if button.kind ~= "tab" and button.kind ~= "action" then return nil end
+  if t.flare then return "pill" end
+  if t.modern and hasAtlas(FACE) then return "face" end
+end
+
+local function paintFace(button)
+  local atlas = FACE
+  if button.spDown and button.spOver then atlas = FACE .. "-pressedhover-1"
+  elseif button.spDown then atlas = FACE .. "-pressed-1"
+  elseif button.spOver then atlas = FACE .. "-hover-1"
+  elseif button.selected then atlas = FACE .. "-open" end
+  button.face:SetAtlas(atlas)
+end
+
+local function ensureFace(button)
+  if button.face then return end
+  -- L'art dépasse de 7 pixels autour du bouton, comme sur les listes du jeu.
+  button.face = button:CreateTexture(nil, "BACKGROUND", nil, 2)
+  button.face:SetPoint("TOPLEFT", button, "TOPLEFT", -7, 7)
+  button.face:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 7, -7)
+end
+
+local function ensurePill(button)
+  if button.pill then return end
+  local F = Themes.FLARE
+  button.fill = button:CreateTexture(nil, "BACKGROUND", nil, 2)
+  button.fill:SetPoint("TOPLEFT", button, "TOPLEFT", 3, -3)
+  button.fill:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -3, 3)
+  button.fill:SetTexture(WHITE)
+  if button.fill.SetGradient and CreateColor then
+    button.fill:SetGradient("VERTICAL", CreateColor(unpack(F.fillBottom)), CreateColor(unpack(F.fillTop)))
+  else
+    button.fill:SetVertexColor(unpack(F.fillTop))
+  end
+  button.pill = CreateFrame("Frame", nil, button, "BackdropTemplate")
+  button.pill:SetAllPoints(button)
+  button.pill:SetFrameLevel((button:GetFrameLevel() or 1) + 1)
+  button.pill:EnableMouse(false)
+  button.pill:SetBackdrop({ edgeFile = F.thick, edgeSize = 12 })
+end
+
+local function lit(button) return button.selected or button.spOver end
+
 function Themes.StyleButton(button)
   local t = Themes.Get()
+  if button.label then Themes.Font(button.label) end
+  local style = not Themes.EUIActive() and plateStyle(button, t) or nil
+  if button.face then button.face:SetShown(style == "face") end
+  if button.pill then
+    button.pill:SetShown(style == "pill")
+    button.fill:SetShown(style == "pill")
+  end
   if Themes.EUIActive() then
     for _, key in ipairs({ "Left", "Middle", "Right" }) do
       local r = piece(button, key)
@@ -582,6 +721,28 @@ function Themes.StyleButton(button)
     if button.SetBackdrop then button:SetBackdrop(nil) end
     euiApply("Button", button)
     if button.selected then button.label:SetTextColor(unpack(Themes.Accent())) else button.label:SetTextColor(1, 1, 1, 1) end
+    return
+  end
+  if style then
+    for _, key in ipairs({ "Left", "Middle", "Right" }) do
+      local r = piece(button, key)
+      if r then r:Hide() end
+    end
+    button.bg:Hide()
+    if button.SetBackdrop then button:SetBackdrop(nil) end
+    if button.UnlockHighlight then button:UnlockHighlight() end
+    if style == "face" then
+      ensureFace(button)
+      button.face:Show()
+      paintFace(button)
+      button.label:SetTextColor(unpack(lit(button) and WHITE_TEXT or GOLD))
+    else
+      ensurePill(button)
+      button.pill:Show()
+      button.fill:Show()
+      button.pill:SetBackdropBorderColor(unpack(lit(button) and Themes.FLARE.bronzeHi or Themes.FLARE.bronze))
+      button.label:SetTextColor(unpack(lit(button) and WHITE_TEXT or Themes.FLARE.gold))
+    end
     return
   end
   local useTemplate = t.modern and button.kind == "action" and piece(button, "Left") ~= nil
@@ -646,6 +807,13 @@ function Themes.AdoptButton(button, text, kind)
     button.hl:SetTexture(WHITE)
     button.hl:SetVertexColor(1, 1, 1, 0.1)
   end
+  -- Survol et appui : les plaques s'éclairent (Forever, Flare).
+  if button.HookScript then
+    button:HookScript("OnEnter", function(self) self.spOver = true; Themes.StyleButton(self) end)
+    button:HookScript("OnLeave", function(self) self.spOver = nil; self.spDown = nil; Themes.StyleButton(self) end)
+    button:HookScript("OnMouseDown", function(self) self.spDown = true; Themes.StyleButton(self) end)
+    button:HookScript("OnMouseUp", function(self) self.spDown = nil; Themes.StyleButton(self) end)
+  end
   buttons[#buttons + 1] = button
   Themes.StyleButton(button)
   return button
@@ -696,7 +864,7 @@ end
 -- element : pour les couleurs. size : taille imposée (sinon le réglage du joueur).
 function Themes.StyleIcon(icon, element, size)
   local t = Themes.Get()
-  size = size or (ns.db and ns.db.iconSize) or 38
+  size = size or (ns.db and Themes.Look("iconSize")) or 38
   -- Jamais de redimensionnement en combat (une icône peut être liée à un cadre sécurisé) ;
   -- le bandeau et le panneau se remettent à jour à la fin du combat.
   if not InCombatLockdown() and (icon:GetWidth() ~= size or icon:GetHeight() ~= size) then icon:SetSize(size, size) end

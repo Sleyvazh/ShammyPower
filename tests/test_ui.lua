@@ -264,10 +264,10 @@ test("bandeau_flyout_closes_entering_combat", function()
   eq(B.flyout:IsShown(), false)
 end)
 
-test("bandeau_apply_is_game_button", function()
+test("bandeau_apply_uses_client_face", function()
   local ns = setup()
-  ok(ns.Apply.button.Left, "bouton rouge du jeu")
-  eq(ns.Apply.button.Left:IsShown(), true)
+  eq(ns.Apply.button.face:IsShown(), true, "meme face que les onglets")
+  eq(ns.Apply.button.Left:IsShown(), false)
   ok(ns.UI.Bandeau.frame.modern, "bordure metallique")
 end)
 

@@ -452,14 +452,15 @@ end
 local function build()
   local frame = Themes.NewWindow("ShammyPowerPanel", "Shammy Power", WIDTH, 300, "HIGH")
   P.frame = frame
-  frame.topExtra = 26
+  frame.topExtra = 30
   Themes.StyleFrame(frame)
   local holder = frame.holder
   P.tabs, P.headers, P.cover, P.bottomTabs = {}, {}, {}, {}
+  -- Thèmes dessinés : une rangée d'onglets sous la barre de titre, sur toute la largeur.
+  local tabW = (WIDTH - 2 * LEFT - 2 * 4) / 3
   for i, set in ipairs(Data.SETS) do
-    local tab = Themes.NewButton(frame.body, L("SET_" .. set), 76, 18, "flat")
-    -- Thèmes dessinés : une rangée d'onglets sous la barre de titre.
-    tab:SetPoint("TOPLEFT", frame, "TOPLEFT", LEFT + (i - 1) * 80, -32)
+    local tab = Themes.NewButton(frame.body, L("SET_" .. set), tabW, 22, "tab")
+    tab:SetPoint("TOPLEFT", frame, "TOPLEFT", LEFT + (i - 1) * (tabW + 4), -36)
     tab:SetScript("OnClick", function() P.SetSet(set) end)
     P.tabs[set] = tab
   end

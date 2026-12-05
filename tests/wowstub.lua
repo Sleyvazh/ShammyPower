@@ -96,6 +96,10 @@ function Frame:LockHighlight() self.highlightLocked = true end
 function Frame:UnlockHighlight() self.highlightLocked = false end
 function Frame:SetShown(v) if v then self:Show() else self:Hide() end end
 function Frame:SetBackdrop(b) self.backdrop = b end
+function Frame:SetBackdropColor(r, g, b, a) self.backdropColor = { r, g, b, a } end
+function Frame:SetBackdropBorderColor(r, g, b, a) self.backdropBorderColor = { r, g, b, a } end
+function Frame:SetVertexColor(r, g, b, a) self.vertexColor = { r, g, b, a } end
+function Frame:SetTextColor(r, g, b, a) self.textColor = { r, g, b, a } end
 function Frame:CreateMaskTexture() local m = CreateFrame("Texture", nil, self); m.isMask = true; return m end
 function Frame:AddMaskTexture(m) self.masks = self.masks or {}; table.insert(self.masks, m) end
 function Frame:RemoveMaskTexture(m) end
@@ -130,6 +134,7 @@ local function buildTemplate(f, template)
   if template:find("PortraitFrameTemplate", 1, true) then
     f.CloseButton = CreateFrame("Button", nil, f)
     f.NineSlice = CreateFrame("Frame", nil, f)
+    f.Bg = f:CreateTexture()
     f.PortraitContainer = { portrait = f:CreateTexture() }
     function f:SetTitle(t) self.titleText = t end
     function f:SetPortraitToAsset(a) self.portraitAsset = a end

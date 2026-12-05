@@ -8,7 +8,7 @@ ns.UI.Bandeau = B
 
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 local EMPTY = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
-local PAD, GAP, FLY_ICON = 9, 6, 34
+local BASE_PAD, FLY_ICON, TAB_H, TAB_GAP = 9, 34, 22, 4
 local TIP_COLORS = { warn = { 0.94, 0.63, 0.13 }, bad = { 1, 0.3, 0.3 }, info = { 0.9, 0.9, 0.9 } }
 
 function ns.UI.SetIconSpell(icon, id)
@@ -131,12 +131,13 @@ function B.OpenFlyout(element)
   fly:SetSize(FLY_ICON + 8, 8 + #ids * (FLY_ICON + 4) - 4)
   fly:ClearAllPoints()
   -- Accroché au bandeau (pas à l'icône) : une icône redimensionnée ne doit jamais tirer sur un cadre sécurisé.
-  local size, left = ns.db.iconSize, (B.frame:GetWidth() - (4 * ns.db.iconSize + 3 * GAP)) / 2
+  local size, gap, pad = Themes.Look("iconSize"), Themes.Gap(), Themes.Pad(BASE_PAD)
+  local left = (B.frame:GetWidth() - (4 * size + 3 * gap)) / 2
   local index
   for i, e in ipairs(Data.DISPLAY) do
     if e == element then index = i end
   end
-  fly:SetPoint("TOP", B.frame, "TOPLEFT", left + (index - 1) * (size + GAP) + size / 2, -PAD - 26 - size - 4)
+  fly:SetPoint("TOP", B.frame, "TOPLEFT", left + (index - 1) * (size + gap) + size / 2, -pad - TAB_H - 6 - size - 4)
   fly:Show()
 end
 
@@ -163,35 +164,38 @@ local function updateTimers()
 end
 
 local function layout()
-  local frame, size = B.frame, ns.db.iconSize
+  local frame = B.frame
+  local size, gap, pad = Themes.Look("iconSize"), Themes.Gap(), Themes.Pad(BASE_PAD)
   -- Assez large pour que « Ancestors » / « Ancêtres » tienne dans son onglet.
-  local width = math.max(PAD * 2 + 4 * size + 3 * GAP, 228)
-  frame:SetSize(width, PAD * 2 + 20 + 6 + size + 8 + 14 + 6 + 22)
-  local stripW = width - 2 * PAD
+  local width = math.max(pad * 2 + 4 * size + 3 * gap, 210 + pad * 2)
+  frame:SetSize(width, pad * 2 + TAB_H + 6 + size + 8 + 14 + 6 + 22)
+  -- Les trois onglets remplissent la largeur : trois parts égales, même écart.
+  local stripW = width - 2 * pad
+  local tabW = (stripW - 2 * TAB_GAP) / 3
   B.strip:ClearAllPoints()
-  B.strip:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -PAD)
-  B.strip:SetSize(stripW, 20)
+  B.strip:SetPoint("TOPLEFT", frame, "TOPLEFT", pad, -pad)
+  B.strip:SetSize(stripW, TAB_H)
   for i, set in ipairs(Data.SETS) do
     local tab = B.tabs[set]
-    tab:SetSize((stripW - 4 - 2 * 2) / 3, 16)
+    tab:SetSize(tabW, TAB_H)
     tab:ClearAllPoints()
-    tab:SetPoint("LEFT", B.strip, "LEFT", 2 + (i - 1) * ((stripW - 4 - 4) / 3 + 2), 0)
+    tab:SetPoint("TOPLEFT", frame, "TOPLEFT", pad + (i - 1) * (tabW + TAB_GAP), -pad)
   end
-  local left = (width - (4 * size + 3 * GAP)) / 2
+  local left = (width - (4 * size + 3 * gap)) / 2
   for i, element in ipairs(Data.DISPLAY) do
     local icon = B.icons[element]
-    Themes.StyleIcon(icon, element)
+    Themes.StyleIcon(icon, element, size)
     icon:ClearAllPoints()
-    icon:SetPoint("TOPLEFT", frame, "TOPLEFT", left + (i - 1) * (size + GAP), -PAD - 26)
+    icon:SetPoint("TOPLEFT", frame, "TOPLEFT", left + (i - 1) * (size + gap), -pad - TAB_H - 6)
   end
   B.status:ClearAllPoints()
-  B.status:SetPoint("TOP", frame, "TOP", 0, -PAD - 26 - size - 8)
-  B.status:SetWidth(width - 2 * PAD)
+  B.status:SetPoint("TOP", frame, "TOP", 0, -pad - TAB_H - 6 - size - 8)
+  B.status:SetWidth(width - 2 * pad)
   local apply = Apply.button
   apply:SetParent(B.frame.body)
-  apply:SetSize(width - 2 * PAD, 22)
+  apply:SetSize(width - 2 * pad, 22)
   apply:ClearAllPoints()
-  apply:SetPoint("BOTTOM", frame, "BOTTOM", 0, PAD)
+  apply:SetPoint("BOTTOM", frame, "BOTTOM", 0, pad)
   apply:Show()
 end
 
@@ -217,6 +221,8 @@ function B.Refresh()
   end
   local t = Themes.Get()
   B.strip.bg:SetVertexColor(unpack(t.flat and t.flat.bg or { 0, 0, 0, 0.4 }))
+  -- Onglets en plaques (Forever, Flare) : pas de bande derrière.
+  B.strip.bg:SetShown(not (t.modern or t.flare))
   B.status:SetText(state.from and L("ST_" .. state.status, state.from) or L("ST_aucune"))
   Themes.Text(B.status, state.status ~= "a_appliquer")
   local apply = Apply.button
@@ -280,7 +286,7 @@ local function build()
   B.strip.bg:SetTexture("Interface\\Buttons\\WHITE8x8")
   B.tabs, B.icons = {}, {}
   for _, set in ipairs(Data.SETS) do
-    local tab = Themes.NewButton(B.strip, L("SET_" .. set), 56, 16, "flat")
+    local tab = Themes.NewButton(B.strip, L("SET_" .. set), 56, TAB_H, "tab")
     tab:SetScript("OnClick", function() B.SetSet(set) end)
     B.Draggable(tab)
     B.tabs[set] = tab
