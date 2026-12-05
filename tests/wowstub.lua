@@ -105,7 +105,24 @@ local function child(kind)
   return function(self, name) return CreateFrame(kind, name, self) end
 end
 Frame.CreateTexture = child("Texture")
-Frame.CreateFontString = child("FontString")
+-- Polices des modèles du jeu (chemin, taille) pour SetFont / GetFont.
+stub.FONT_TEMPLATES = {
+  GameFontNormal = { "Fonts\\FRIZQT__.TTF", 12 }, GameFontHighlight = { "Fonts\\FRIZQT__.TTF", 12 },
+  GameFontNormalSmall = { "Fonts\\FRIZQT__.TTF", 10 }, GameFontHighlightSmall = { "Fonts\\FRIZQT__.TTF", 10 },
+  GameFontDisableSmall = { "Fonts\\FRIZQT__.TTF", 10 }, GameFontDisable = { "Fonts\\FRIZQT__.TTF", 12 },
+  GameFontNormalLarge = { "Fonts\\FRIZQT__.TTF", 16 }, NumberFontNormal = { "Fonts\\ARIALN.TTF", 14 },
+}
+function Frame:CreateFontString(name, layer, template)
+  local fs = CreateFrame("FontString", name, self)
+  local base = stub.FONT_TEMPLATES[template or "GameFontNormal"] or stub.FONT_TEMPLATES.GameFontNormal
+  fs.fontPath, fs.fontSize, fs.fontFlags = base[1], base[2], ""
+  return fs
+end
+function Frame:SetFont(path, size, flags) self.fontPath, self.fontSize, self.fontFlags = path, size, flags or ""; return true end
+function Frame:GetFont() return self.fontPath, self.fontSize, self.fontFlags end
+function Frame:SetScale(s) if self.secure and stub.combat then table.insert(stub.protectedCalls, (self.name or "?") .. ":SetScale") return end; self.scale = s end
+function Frame:GetScale() return self.scale or 1 end
+function Frame:SetGradient(orient, a, b) self.gradient = { orient, a, b } end
 
 stub.missingTemplates = {}
 stub.noAtlas = false
@@ -454,3 +471,26 @@ end
 stub.spells[66842] = { name = "Call of the Elements", icon = 1 }
 stub.spells[66843] = { name = "Call of the Ancestors", icon = 1 }
 stub.spells[66844] = { name = "Call of the Spirits", icon = 1 }
+
+-- LibSharedMedia (fournie par FlareUI ou un autre addon) : stub.lsm = nil pour s'en passer.
+stub.lsm = { font = {}, border = {}, background = {} }
+function LibStub(name, silent)
+  if name ~= "LibSharedMedia-3.0" or not stub.lsm then
+    if silent then return nil end
+    error("LibStub : " .. tostring(name))
+  end
+  local lsm = stub.lsm
+  return {
+    Fetch = function(_, kind, key) return lsm[kind] and lsm[kind][key] end,
+    IsValid = function(_, kind, key) return lsm[kind] and lsm[kind][key] ~= nil end,
+    List = function(_, kind)
+      local list = {}
+      for k in pairs(lsm[kind] or {}) do list[#list + 1] = k end
+      table.sort(list)
+      return list
+    end,
+  }
+end
+function GetRealmName() return "Forever" end
+function CreateColor(r, g, b, a) return { r = r, g = g, b = b, a = a } end
+C_AddOns = { IsAddOnLoaded = function(name) return name == "FlareUI" and FlareUI2_DB ~= nil end }

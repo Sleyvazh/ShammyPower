@@ -5,6 +5,7 @@ local _, ns = ...
 --   vanilla     : anciennes fenêtres de dialogue.
 --   elementaire : sombre, une couleur par élément.
 --   ellesmere   : si EllesmereUI est installé.
+--   flare       : si FlareUI est installé ; reprend son art (licence MIT, Malkkav) et sa police globale.
 -- Chaque pièce du thème Forever est vérifiée : si le client ne l'a pas, on retombe sur un cadre dessiné
 -- et la pièce manquante est notée pour /shammy diag.
 local Themes = {}
@@ -80,17 +81,47 @@ local THEMES = {
   },
 }
 
+-- FlareUI : son art est lu dans son dossier, présent puisque l'addon est installé.
+local FLARE_MEDIA = "Interface\\AddOns\\FlareUI\\Media\\"
+Themes.FLARE = {
+  frames = FLARE_MEDIA .. "Borders\\FlareUI-Frames.tga",
+  thin = FLARE_MEDIA .. "Borders\\FlareUI-Thin.tga",
+  thick = FLARE_MEDIA .. "Borders\\FlareUI-Thick.tga",
+  close = FLARE_MEDIA .. "Icons\\Close.tga",
+  settings = FLARE_MEDIA .. "Icons\\DMSettings.tga",
+  background = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+  divider = "Interface\\Common\\UI-TooltipDivider-Transparent",
+  bronze = { 0.65, 0.49, 0.27, 1 },      -- bordures (#A67D45)
+  bronzeHi = { 0.98, 0.74, 0.36, 1 },    -- survol, onglet actif
+  title = { 0.80, 0.60, 0.34, 1 },       -- titre, onglet actif du compteur (#CC9957)
+  inactive = { 0.56, 0.51, 0.46, 1 },    -- onglet inactif (#8F8275)
+  icon = { 0.61, 0.48, 0.29, 1 },        -- icônes d'en-tête (#9C7A4A)
+  gold = { 1, 0.84, 0.50, 1 },           -- texte des boutons
+  fillTop = { 0.24, 0.17, 0.10, 1 }, fillBottom = { 0.09, 0.065, 0.04, 1 },
+}
+THEMES.flare = {
+  key = "flare", modern = false, perElement = false, flare = true,
+  bg = { 1, 1, 1, 1 }, edge = Themes.FLARE.bronze, text = rgb("e3d6bb"), sub = Themes.FLARE.inactive,
+  iconEdge = Themes.FLARE.bronze, iconEdgeSize = 1,
+  flat = { bg = rgb("0f0d0a"), edge = rgb("4a3f2c"), selBg = rgb("3b2a12"), selEdge = rgb("cc9957"),
+    text = rgb("a59c86"), selText = GOLD },
+}
+
 local function hasEllesmere() return type(EllesmereUI) == "table" end
+local function hasFlare() return ns.HasFlare and ns.HasFlare() end
 
 function Themes.List()
   local list = { "forever", "vanilla", "elementaire" }
-  if hasEllesmere() then list[4] = "ellesmere" end
+  if hasEllesmere() then list[#list + 1] = "ellesmere" end
+  if hasFlare() then list[#list + 1] = "flare" end
   return list
 end
 
 function Themes.Current()
   local key = ns.db and ns.db.theme or "forever"
-  if not THEMES[key] or (key == "ellesmere" and not hasEllesmere()) then return "forever" end
+  if not THEMES[key] or (key == "ellesmere" and not hasEllesmere()) or (key == "flare" and not hasFlare()) then
+    return "forever"
+  end
   return key
 end
 
@@ -161,7 +192,7 @@ local callbacks = {}
 function Themes.OnChange(fn) callbacks[#callbacks + 1] = fn end
 
 local CHOICES = {
-  theme = { forever = true, vanilla = true, elementaire = true, ellesmere = true },
+  theme = { forever = true, vanilla = true, elementaire = true, ellesmere = true, flare = true },
   border = { carree = true, rognee = true, ronde = true },
   timer = { icone = true, barre = true, masquee = true },
   accentMode = { auto = true, custom = true },
@@ -192,6 +223,167 @@ function Themes.Set(key, value)
   if leavingEUI then ns.Print(ns.L("EUI_RELOAD")) end
   Themes.Restyle()
   for i = 1, #callbacks do callbacks[i]() end
+end
+
+-- Apparence réglable, mémorisée pour chaque thème -------------------------------------------
+-- ns.db.looks[thème][réglage] : seulement ce qui diffère des valeurs du thème.
+local LOOK_CHOICES = {
+  bgAlpha = { 1, 0.85, 0.75, 0.5, 0.3 },
+  border = { "none", "thin", "normal", "thick" },
+  borderColor = { "theme", "accent", "custom" },
+  fontSize = { "small", "normal", "large" },
+  scale = { 0.8, 0.9, 1, 1.15, 1.3 },
+  iconSize = { 30, 38, 46 },
+  iconGap = { "tight", "normal", "wide" },
+  margins = { "compact", "normal", "wide" },
+}
+Themes.LOOK_KEYS = { "bgAlpha", "border", "borderColor", "font", "fontSize", "scale", "iconSize", "iconGap", "margins" }
+local LOOK_DEFAULTS = {
+  border = "normal", borderColor = "theme", font = "", fontSize = "normal",
+  scale = 1, iconGap = "normal", margins = "normal",
+}
+local THEME_LOOK = {
+  forever = { bgAlpha = 0.96 },
+  vanilla = { bgAlpha = 1 },
+  elementaire = { bgAlpha = 0.95, border = "thin" },
+  ellesmere = { bgAlpha = "auto", border = "auto" },
+  flare = { bgAlpha = 0.75 },
+}
+local GAPS = { tight = 3, normal = 6, wide = 10 }
+local MARGINS = { compact = -4, normal = 0, wide = 6 }
+local FONT_DELTA = { small = -1, normal = 0, large = 2 }
+local FRIZ = "Fonts\\FRIZQT__.TTF"
+local GAME_FONTS = {
+  ["Friz Quadrata TT"] = FRIZ, ["Arial Narrow"] = "Fonts\\ARIALN.TTF",
+  ["Skurri"] = "Fonts\\SKURRI.TTF", ["Morpheus"] = "Fonts\\MORPHEUS.TTF",
+}
+
+local function lookDefault(key)
+  local theme = THEME_LOOK[Themes.Current()] or {}
+  if theme[key] ~= nil then return theme[key] end
+  if key == "iconSize" then return ns.db and ns.db.iconSize or 38 end
+  return LOOK_DEFAULTS[key]
+end
+
+function Themes.Look(key)
+  local cur = Themes.Current()
+  local saved = ns.db and ns.db.looks and ns.db.looks[cur]
+  if saved and saved[key] ~= nil then return saved[key] end
+  return lookDefault(key)
+end
+
+local function lsm()
+  if type(LibStub) ~= "function" then return nil end
+  local good, lib = pcall(LibStub, "LibSharedMedia-3.0", true)
+  if good then return lib end
+end
+
+local function fontFile(name)
+  local lib = lsm()
+  if lib then
+    local good, path = pcall(lib.Fetch, lib, "font", name, true)
+    if good and type(path) == "string" and path ~= "" then return path end
+  end
+  return GAME_FONTS[name]
+end
+
+-- Polices proposées : la police du thème (""), puis celles de LibSharedMedia (ou du jeu).
+function Themes.FontList()
+  local list, lib = { "" }, lsm()
+  local names = {}
+  if lib then
+    local good, got = pcall(lib.List, lib, "font")
+    if good and type(got) == "table" then names = got end
+  end
+  if #names == 0 then
+    for name in pairs(GAME_FONTS) do names[#names + 1] = name end
+    table.sort(names)
+  end
+  for _, name in ipairs(names) do list[#list + 1] = name end
+  return list
+end
+
+-- Choix possibles pour un réglage avec le thème en cours (nil : réglage sans objet).
+function Themes.LookChoices(key)
+  local cur = Themes.Current()
+  if key == "font" then return Themes.FontList() end
+  local base = LOOK_CHOICES[key]
+  if not base then return nil end
+  if cur == "forever" then
+    if key == "borderColor" then return nil end
+    if key == "border" then return { "none", "normal" } end
+  end
+  local list = {}
+  if cur == "ellesmere" and (key == "bgAlpha" or key == "border") then list[1] = "auto" end
+  for _, v in ipairs(base) do list[#list + 1] = v end
+  return list
+end
+
+local function notify()
+  Themes.Restyle()
+  for i = 1, #callbacks do callbacks[i]() end
+end
+
+function Themes.SetLook(key, value)
+  if not ns.db then return end
+  if key == "borderHex" then
+    if type(value) ~= "string" or not value:match("^%x%x%x%x%x%x$") then return end
+    value = value:lower()
+  elseif key == "font" then
+    if type(value) ~= "string" or (value ~= "" and not fontFile(value)) then return end
+  else
+    local allowed, found = Themes.LookChoices(key), false
+    for _, v in ipairs(allowed or {}) do
+      if v == value then found = true end
+    end
+    if not found then return end
+  end
+  if Themes.Look(key) == value then return end
+  local cur = Themes.Current()
+  ns.db.looks = ns.db.looks or {}
+  ns.db.looks[cur] = ns.db.looks[cur] or {}
+  if value == lookDefault(key) then value = nil end
+  ns.db.looks[cur][key] = value
+  if next(ns.db.looks[cur]) == nil then ns.db.looks[cur] = nil end
+  notify()
+end
+
+function Themes.ResetLook()
+  if not (ns.db and ns.db.looks and ns.db.looks[Themes.Current()]) then return end
+  ns.db.looks[Themes.Current()] = nil
+  notify()
+end
+
+function Themes.Gap() return GAPS[Themes.Look("iconGap")] or 6 end
+function Themes.Pad(base) return math.max(2, base + (MARGINS[Themes.Look("margins")] or 0)) end
+function Themes.FontDelta() return FONT_DELTA[Themes.Look("fontSize")] or 0 end
+
+-- Police globale du joueur dans FlareUI (profil de ce personnage).
+local function flareFont()
+  local db = type(FlareUI2_DB) == "table" and FlareUI2_DB
+  if not db then return nil end
+  local key = (UnitName("player") or "") .. " - " .. (GetRealmName and GetRealmName() or "")
+  local profile = type(db.profileKeys) == "table" and db.profileKeys[key] or "Default"
+  local p = type(db.profiles) == "table" and db.profiles[profile]
+  local face = p and type(p.fonts) == "table" and type(p.fonts.global) == "table" and p.fonts.global.face
+  if type(face) == "string" and face ~= "" then return fontFile(face) end
+end
+
+-- Police à utiliser : celle choisie, sinon celle du thème ; nil = ne pas toucher aux polices du jeu.
+function Themes.FontPath()
+  local name = Themes.Look("font")
+  if name ~= "" then return fontFile(name) end
+  if Themes.Current() == "flare" then return flareFont() or FRIZ end
+end
+
+function Themes.BorderColor()
+  local t, mode = Themes.Get(), Themes.Look("borderColor")
+  if mode == "accent" then return Themes.Accent() end
+  if mode == "custom" then
+    local hex = Themes.Look("borderHex")
+    if type(hex) == "string" then return rgb(hex) end
+  end
+  return t.edge
 end
 
 -- EllesmereUI ---------------------------------------------------------------
@@ -571,9 +763,28 @@ function Themes.StyleIcon(icon, element, size)
 end
 
 -- Textes ---------------------------------------------------------------
+-- Police et taille choisies ; la police d'origine du texte est gardée pour y revenir.
+function Themes.Font(fontString)
+  if not (fontString and fontString.GetFont and fontString.SetFont) then return end
+  if not fontString.spBase then
+    local path, size, flags = fontString:GetFont()
+    if not path then return end
+    fontString.spBase = { path, size or 12, flags or "" }
+  end
+  local base = fontString.spBase
+  local path, delta = Themes.FontPath(), Themes.FontDelta()
+  -- EllesmereUI sans choix de police ni de taille : sa police reste.
+  if Themes.EUIActive() and not path and delta == 0 then return end
+  path = path or base[1]
+  local size = math.max(6, base[2] + delta)
+  local curPath, curSize = fontString:GetFont()
+  if curPath ~= path or curSize ~= size then fontString:SetFont(path, size, base[3]) end
+end
+
 function Themes.Text(fontString, sub)
   local t = Themes.Get()
   if Themes.EUIActive() then euiApply("Font", fontString) end
+  Themes.Font(fontString)
   fontString:SetTextColor(unpack(sub and t.sub or t.text))
 end
 

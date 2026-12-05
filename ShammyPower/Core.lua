@@ -14,6 +14,15 @@ ns.DEFAULTS = {
 
 ns.isShaman = select(2, UnitClass("player")) == "SHAMAN"
 
+-- FlareUI est-il installé ? (il se charge avant nous : OptionalDeps)
+function ns.HasFlare()
+  if C_AddOns and C_AddOns.IsAddOnLoaded then
+    local good, loaded = pcall(C_AddOns.IsAddOnLoaded, "FlareUI")
+    if good and loaded then return true end
+  end
+  return type(FlareUI2_DB) == "table"
+end
+
 local frame = CreateFrame("Frame")
 local handlers = {}
 local ready = {}
@@ -62,14 +71,18 @@ end
 
 ns.On("ADDON_LOADED", function(name)
   if name ~= ADDON then return end
+  -- Première installation avec FlareUI : le thème Flare d'office.
+  local firstInstall = ShammyPowerDB == nil or ShammyPowerDB.theme == nil
   ShammyPowerDB = ShammyPowerDB or {}
   ShammyPowerCharDB = ShammyPowerCharDB or {}
+  if firstInstall and ns.HasFlare() then ShammyPowerDB.theme = "flare" end
   for k, v in pairs(ns.DEFAULTS) do
     if ShammyPowerDB[k] == nil then ShammyPowerDB[k] = v end
   end
+  if type(ShammyPowerDB.looks) ~= "table" then ShammyPowerDB.looks = {} end
   -- Thèmes retirés ou renommés (« natif », « epure ») : le thème Forever, devenu le défaut.
   local theme = ShammyPowerDB.theme
-  if theme ~= "forever" and theme ~= "vanilla" and theme ~= "elementaire" and theme ~= "ellesmere" then
+  if theme ~= "forever" and theme ~= "vanilla" and theme ~= "elementaire" and theme ~= "ellesmere" and theme ~= "flare" then
     ShammyPowerDB.theme = "forever"
   end
   ns.db, ns.chardb = ShammyPowerDB, ShammyPowerCharDB
