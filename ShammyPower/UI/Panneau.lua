@@ -335,6 +335,7 @@ function P.Render()
   end
 
   for i, element in ipairs(Data.DISPLAY) do
+    Themes.Font(P.headers[i])
     P.headers[i]:SetTextColor(unpack(Themes.ELEMENT_COLORS[element]))
   end
 
@@ -345,6 +346,8 @@ function P.Render()
     row.frame:ClearAllPoints()
     row.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", LEFT, -HEAD - (i - 1) * rowH)
     row.name:SetText(data.name)
+    Themes.Font(row.name)
+    Themes.Font(row.sub)
     if data.addon then row.name:SetTextColor(0, 0.44, 0.87, 1) else row.name:SetTextColor(0.56, 0.53, 0.45, 1) end
     row.sub:SetText(L("GROUP", data.subgroup or 1) .. (data.me and (" · " .. L("YOU")) or "")
       .. (data.addon and "" or (" · " .. L("NO_ADDON_SHORT"))))
@@ -362,6 +365,7 @@ function P.Render()
         Themes.StyleIcon(cell.icon, element, ICON)
         ns.UI.SetIconSpell(cell.icon, info.id)
         cell.label:SetText(info.id ~= 0 and shortName(info.id) or (data.addon and L("EMPTY") or "+"))
+        Themes.Font(cell.label)
         if info.dup then cell.label:SetTextColor(0.88, 0.35, 0.31, 1) else Themes.Text(cell.label, true) end
       end
     end
@@ -407,6 +411,7 @@ function P.Render()
     else
       c.label:SetText(L("N_SHAMANS", #item.by))
       c.label:SetAlpha(1)
+      Themes.Font(c.label)
       if model.dupKeys[item.key] then c.label:SetTextColor(0.88, 0.35, 0.31, 1) else Themes.Text(c.label) end
     end
   end
@@ -431,6 +436,8 @@ function P.Render()
       if cell.differs then hasDiff = true end
     end
   end
+  Themes.Font(P.warn)
+  Themes.Font(P.empty)
   if P.sentAt and not model.dirty and model.duplicates == 0 then
     P.warn:SetText(L("SENT"))
     P.warn:SetTextColor(0.49, 0.81, 0.54, 1)

@@ -1,3 +1,11 @@
+## 0.2.0
+
+- New Flare theme, offered when FlareUI is installed (and picked on a first install): FlareUI's bronze frames, its tab and button style, and the global font you chose in FlareUI. Art by Malkkav (FlareUI, MIT).
+- Set tabs (Elements, Ancestors, Spirits) now fill the banner and the panel: three equal tabs. Forever uses the game client's own grey-and-bronze buttons for tabs and buttons.
+- Fully customisable look, saved per theme: background opacity, border (none, thin, normal, thick; on/off with Forever), border color, font and text size, scale, icon size, icon spacing and margins. New "Appearance" page in the settings, with a "Theme defaults" button.
+
+Nouveau thème Flare (si FlareUI est installé), onglets sur toute la largeur, et apparence entièrement réglable pour chaque thème (fond, bordure, police, échelle, icônes, marges).
+
 ## 0.1.0 (beta)
 
 First public beta for WoW Forever.

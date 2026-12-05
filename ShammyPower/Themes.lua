@@ -288,6 +288,8 @@ local function fontFile(name)
 end
 
 -- Polices proposées : la police du thème (""), puis celles de LibSharedMedia (ou du jeu).
+Themes.FontFile = function(name) return fontFile(name) end
+
 function Themes.FontList()
   local list, lib = { "" }, lsm()
   local names = {}
