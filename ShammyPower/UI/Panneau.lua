@@ -460,6 +460,7 @@ local function build()
   local frame = Themes.NewWindow("ShammyPowerPanel", "Shammy Power", WIDTH, 300, "HIGH")
   P.frame = frame
   frame.topExtra = 30
+  frame.scalable = true
   Themes.StyleFrame(frame)
   local holder = frame.holder
   P.tabs, P.headers, P.cover, P.bottomTabs = {}, {}, {}, {}

@@ -457,9 +457,9 @@ local function paintBackdrop(frame)
   end
 end
 
--- Échelle : seulement pour les cadres posés sur l'écran (pas leurs enfants), et jamais en combat.
+-- Échelle : le bandeau et le panneau (frame.scalable), jamais en combat. Les réglages gardent leur taille.
 local function applyScale(frame)
-  if not (frame.SetScale and frame.GetParent and frame:GetParent() == UIParent) then return end
+  if not (frame.scalable and frame.SetScale) then return end
   local scale = Themes.Look("scale")
   ns.OutOfCombat("scale:" .. tostring(frame), function()
     if frame:GetScale() ~= scale then frame:SetScale(scale) end
@@ -641,6 +641,7 @@ function Themes.NewPanel(frame)
     end
   end
   addBody(frame)
+  frame.scalable = true
   frames[#frames + 1] = frame
   Themes.StyleFrame(frame)
 end

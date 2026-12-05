@@ -29,7 +29,7 @@ Décisions prises avec Flo le 5 décembre 2026, d'après les maquettes `maquette
   - Couleur de bordure : thème, accent, personnalisée (sélecteur de couleur).
   - Police : liste déroulante (« police du thème » puis les polices de LibSharedMedia, ou celles du jeu).
   - Taille du texte : petite (−1), normale, grande (+2).
-  - Échelle : 80, 90, 100, 115, 130 % (appliquée hors combat).
+  - Échelle : 80, 90, 100, 115, 130 % (bandeau et panneau seulement, appliquée hors combat ; la fenêtre des réglages garde sa taille).
   - Taille des icônes : petite, moyenne, grande (30, 38, 46) ; l'ancien réglage global devient la valeur de chaque thème.
   - Espace entre icônes : serré (3), normal (6), large (10).
   - Marges : compactes (−4), normales, larges (+6).

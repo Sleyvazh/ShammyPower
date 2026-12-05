@@ -99,9 +99,11 @@ test("scale_applied_out_of_combat", function()
   ShammyPowerDB = { welcomed = true }
   local ns = stub.load()
   local w = options(ns)
+  stub.slash("/shammy")
   ns.Themes.SetLook("scale", 1.15)
-  eq(w:GetScale(), 1.15)
+  eq(ShammyPowerPanel:GetScale(), 1.15)
   eq(ShammyPowerBandeau:GetScale(), 1.15)
+  eq(w:GetScale(), 1, "la fenetre des reglages garde sa taille")
   stub.combat = true
   ns.Themes.SetLook("scale", 0.8)
   eq(ShammyPowerBandeau:GetScale(), 1.15, "jamais en combat")
