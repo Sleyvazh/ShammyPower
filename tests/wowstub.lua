@@ -264,12 +264,14 @@ function UnitClass(unit)
   end
   return stub.class, stub.class
 end
+-- WoW Forever : prénom et nom de famille, rendus séparément (le nom complet est « Prénom Nom »).
 function UnitName(unit)
   if unit and unit ~= "player" then
     local u = stub.units[unit]
-    return u and u.name or nil
+    if u then return u.name, u.surname end
+    return nil
   end
-  return stub.name
+  return stub.name, stub.surname
 end
 function UnitExists(unit) return unit == "player" or stub.units[unit] ~= nil end
 function UnitLevel() return 60 end

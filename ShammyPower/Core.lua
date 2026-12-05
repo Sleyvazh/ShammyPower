@@ -14,6 +14,15 @@ ns.DEFAULTS = {
 
 ns.isShaman = select(2, UnitClass("player")) == "SHAMAN"
 
+-- Nom complet d'un joueur. Sur WoW Forever, chaque personnage a un prénom et un nom de famille que
+-- UnitName rend séparément ; le jeu veut les deux (« Blue Berline ») pour un message privé.
+function ns.FullName(unit)
+  local name, surname = UnitName(unit)
+  if type(name) ~= "string" or name == "" then return nil end
+  if type(surname) == "string" and surname ~= "" then return name .. " " .. surname end
+  return name
+end
+
 -- FlareUI est-il installé ? (il se charge avant nous : OptionalDeps)
 function ns.HasFlare()
   if C_AddOns and C_AddOns.IsAddOnLoaded then

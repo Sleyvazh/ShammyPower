@@ -401,6 +401,19 @@ test("mp_whispers_english_with_links", function()
   ok(#w.text <= 255)
 end)
 
+test("mp_whispers_forever_full_name", function()
+  ShammyPowerDB = { welcomed = true }
+  stub.name, stub.surname = "Thrall", "Hellscream"
+  stub.inGroup = true
+  stub.units.party1 = { name = "Blue", surname = "Berline", class = "SHAMAN" }
+  stub.learn()
+  local ns = stub.load()
+  ns.UI.Panneau.Pick("Blue Berline", "air", 10627)
+  eq(ns.UI.Panneau.Send(), true)
+  eq(#stub.whispers, 1)
+  eq(stub.whispers[1].target, "Blue Berline", "le jeu veut le prenom et le nom")
+end)
+
 test("mp_nothing_chosen_no_whisper", function()
   local ns = setup()
   eq(ns.UI.Panneau.Whisper("Drektar"), false)

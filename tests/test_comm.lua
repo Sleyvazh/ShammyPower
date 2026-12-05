@@ -314,4 +314,63 @@ test("consigne_dropped_on_leaving_group", function()
   ok(n >= 1)
 end)
 
+-- WoW Forever : chaque personnage a un prénom et un nom (« Blue Berline »), que UnitName rend séparément.
+local function foreverParty()
+  stub.name, stub.surname = "Thrall", "Hellscream"
+  stub.inGroup = true
+  stub.units.party1 = { name = "Blue", surname = "Berline", class = "SHAMAN" }
+  stub.units.party2 = { name = "Teteau", surname = "Carré", class = "SHAMAN" }
+end
+
+test("forever_full_names_in_party", function()
+  foreverParty()
+  stub.learn()
+  local ns = stub.load()
+  eq(ns.Comm.me, "Thrall Hellscream")
+  ok(find(ns, "Blue Berline"), "nom complet du membre")
+  ok(find(ns, "Teteau Carré"))
+  ok(find(ns, "Thrall Hellscream").addon, "soi-meme, en nom complet")
+  eq(find(ns, "Blue"), nil)
+end)
+
+test("forever_full_names_in_raid", function()
+  stub.name, stub.surname = "Thrall", "Hellscream"
+  stub.raid({
+    { name = "Thrall", class = "SHAMAN", subgroup = 1, rank = 0 },
+    { name = "Blue", class = "SHAMAN", subgroup = 2, rank = 0 },
+  })
+  stub.units.raid1 = { name = "Thrall", surname = "Hellscream", class = "SHAMAN" }
+  stub.units.raid2 = { name = "Blue", surname = "Berline", class = "SHAMAN" }
+  stub.learn()
+  local ns = stub.load()
+  ok(find(ns, "Blue Berline"), "nom complet en raid aussi")
+  eq(find(ns, "Blue Berline").subgroup, 2)
+  ok(find(ns, "Thrall Hellscream").addon)
+end)
+
+test("forever_sender_forms_match_member", function()
+  foreverParty()
+  local ns = stub.load()
+  stub.receive("Blue Berline", SETS)
+  eq(find(ns, "Blue Berline").addon, true)
+  stub.receive("Teteau Carré-Forever", SETS)
+  eq(find(ns, "Teteau Carré").addon, true, "suffixe de royaume")
+end)
+
+test("forever_sender_first_name_only", function()
+  foreverParty()
+  local ns = stub.load()
+  stub.receive("Blue", SETS)
+  eq(find(ns, "Blue Berline").addon, true, "prenom seul : un seul membre possible")
+end)
+
+test("forever_first_name_ambiguous_ignored", function()
+  foreverParty()
+  stub.units.party3 = { name = "Blue", surname = "Moon", class = "SHAMAN" }
+  local ns = stub.load()
+  stub.receive("Blue", SETS)
+  eq(find(ns, "Blue Berline").addon, false, "deux Blue : on ne devine pas")
+  eq(find(ns, "Blue Moon").addon, false)
+end)
+
 return T

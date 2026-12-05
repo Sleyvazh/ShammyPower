@@ -169,11 +169,23 @@ local function parseRow(text)
   return { fire = tonumber(f), earth = tonumber(e), water = tonumber(w), air = tonumber(a) }
 end
 
+-- Expéditeur d'un message -> nom du membre : nom complet, sans royaume, ou prénom seul s'il n'y a pas d'ambiguïté.
 local function resolve(sender)
   if type(sender) ~= "string" then return nil end
   if Comm.members[sender] then return sender end
   local short = sender:match("^(.-)%-[^%-]+$")
   if short and Comm.members[short] then return short end
+  local base = short or sender
+  if not base:find(" ", 1, true) then
+    local found
+    for name in pairs(Comm.members) do
+      if name:match("^(%S+)") == base then
+        if found then return sender end
+        found = name
+      end
+    end
+    if found then return found end
+  end
   return sender
 end
 
@@ -245,12 +257,13 @@ local function readMembers()
   local members = {}
   if IsInRaid() then
     for i = 1, GetNumGroupMembers() do
-      local name, rank, subgroup, _, _, class = GetRaidRosterInfo(i)
+      local rosterName, rank, subgroup, _, _, class = GetRaidRosterInfo(i)
+      local name = ns.FullName("raid" .. i) or rosterName
       if name then members[name] = { class = class, rank = rank or 0, subgroup = subgroup or 1 } end
     end
   elseif IsInGroup() then
     for _, unit in ipairs({ "party1", "party2", "party3", "party4" }) do
-      local name = UnitName(unit)
+      local name = ns.FullName(unit)
       if name then
         members[name] = { class = select(2, UnitClass(unit)), rank = UnitIsGroupLeader(unit) and 2 or 0, subgroup = 1 }
       end
@@ -263,7 +276,7 @@ local function readMembers()
 end
 
 function Comm.Rebuild()
-  me = me or UnitName("player")
+  me = me or ns.FullName("player")
   Comm.me = me
   Comm.members = readMembers()
   for name in pairs(peers) do
@@ -309,7 +322,7 @@ local function groupChanged()
 end
 
 ns.OnReady(function()
-  me = UnitName("player")
+  me = ns.FullName("player")
   if C_ChatInfo.RegisterAddonMessagePrefix then C_ChatInfo.RegisterAddonMessagePrefix(PREFIX) end
   local saved = ns.chardb.consignes
   if type(saved) == "table" then

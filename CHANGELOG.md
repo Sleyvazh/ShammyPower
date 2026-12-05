@@ -1,3 +1,9 @@
+## 0.2.1
+
+- Fixed: "Send" whispered shamans without the addon by their first name only ("No player named Blue"). On WoW Forever every character has a first and a last name; Shammy Power now uses the full name everywhere (group list, assignments, whispers), and still recognises messages signed with the first name alone when only one member has it.
+
+Corrigé : « Envoyer » écrivait au prénom seul (« pas de joueur nommé Blue »). Shammy Power utilise maintenant le nom complet (prénom et nom) des personnages de WoW Forever partout.
+
 ## 0.2.0
 
 - New Flare theme, offered when FlareUI is installed (and picked on a first install): FlareUI's bronze frames, its tab and button style, and the global font you chose in FlareUI. Art by Malkkav (FlareUI, MIT).
