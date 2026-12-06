@@ -832,7 +832,8 @@ function Themes.NewButton(parent, text, width, height, kind)
 end
 
 -- Icônes ---------------------------------------------------------------
-local STATE_COLORS = { dup = { 0.88, 0.23, 0.2, 1 }, sel = GOLD, diff = { 0.94, 0.63, 0.13, 1 } }
+local STATE_COLORS = { dup = { 0.88, 0.23, 0.2, 1 }, sel = GOLD, diff = { 0.94, 0.63, 0.13, 1 },
+  pending = { 0.94, 0.63, 0.13, 1 } }
 
 -- template : par exemple « SecureActionButtonTemplate » pour une icône qui écrit dans un ensemble.
 function Themes.NewIcon(parent, name, template)

@@ -98,13 +98,24 @@ if ns.isShaman then
   Apply.button = button
 
   -- L'élément visé est noté avant le clic : le jeu peut réarmer le bouton pendant le clic.
-  button:SetScript("PreClick", function(self) self.clicked = self.element end)
+  button:SetScript("PreClick", function(self)
+    self.clicked = self.element
+    self.clickedSlot = self:GetAttribute("action")
+    ns.Log("appliquer %s : emplacement %s, sort %s, type %s", tostring(self.element), tostring(self.clickedSlot),
+      tostring(self:GetAttribute("spell")), tostring(self:GetAttribute("type")))
+  end)
   button:SetScript("PostClick", function(self)
     if InCombatLockdown() then return end
     if self.clicked then done[self.clicked] = true end
-    self.clicked = nil
+    local slot = self.clickedSlot
+    self.clicked, self.clickedSlot = nil, nil
     arm()
     C_Timer.After(1, function()
+      -- Ce que le jeu a vraiment écrit (journal de bord).
+      if slot and GetActionInfo then
+        local good, kind, spell = pcall(GetActionInfo, slot)
+        ns.Log("apres clic : emplacement %s = %s %s", tostring(slot), tostring(good and kind), tostring(good and spell))
+      end
       done = {}
       Apply.Prepare()
     end)
@@ -127,8 +138,11 @@ end
 -- Essai « un seul clic » (/shammy essai) : écrit tous les emplacements d'un coup, sans bouton sécurisé.
 -- Le résultat est noté dans ShammyPowerDB.essai pour savoir si le client l'accepte.
 local blocked = false
-local function onBlocked(addon)
-  if addon == ADDON then blocked = true end
+local function onBlocked(addon, what)
+  if addon == ADDON then
+    blocked = true
+    ns.Log("action bloquee par le jeu : %s", tostring(what))
+  end
 end
 ns.On("ADDON_ACTION_FORBIDDEN", onBlocked)
 ns.On("ADDON_ACTION_BLOCKED", onBlocked)

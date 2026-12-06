@@ -1,3 +1,10 @@
+## 0.2.3
+
+- After "Send to shamans", the panel keeps showing the assignment instead of jumping back to the totems currently set. A totem not applied yet has an orange frame and a small badge with the totem still set (tooltip: "Still set: …"), and the line under the panel lists who has not applied yet.
+- The log now records each "Apply" click and what the game actually wrote.
+
+Après l'envoi, le panneau garde la consigne affichée ; ce qui n'est pas encore appliqué est marqué (cadre orange, petit badge du totem encore posé, liste de qui n'a pas appliqué).
+
 ## 0.2.2
 
 - New `/shammy etat` command: prints in chat what Shammy Power sees (your totem sets, the shamans of the group and their sets, the assignments received).

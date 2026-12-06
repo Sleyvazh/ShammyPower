@@ -16,21 +16,22 @@ local function member(name)
   end
 end
 
--- Le groupe tel que le panneau l'affiche : ensembles réels, remplacés par les choix en cours.
+-- Le groupe tel que le panneau l'affiche : la consigne en cours (ce qui a été demandé), sinon les ensembles
+-- réels ; par-dessus, les choix pas encore envoyés.
 local function virtual()
   local list = {}
+  local consigne = Comm.consignes[P.set]
   for _, m in ipairs(Comm.roster) do
     local v = { name = m.name, subgroup = m.subgroup, addon = m.addon, known = m.known, knownIds = m.knownIds }
     -- Chaman sans addon : ses totems ne sont pas connus ; on part de ce qui lui a été envoyé (ou de rien).
     local base = m.sets and m.sets[P.set]
-    if not base and not m.addon then
-      local consigne = Comm.consignes[P.set]
-      base = consigne and consigne.data[m.name] or {}
-    end
+    local wanted = consigne and consigne.data[m.name]
+    if not base and not m.addon then base = wanted or {} end
     if base then
       local row = {}
       for _, element in ipairs(Data.ELEMENTS) do
-        row[element] = (draft[m.name] and draft[m.name][element]) or base[element] or 0
+        local planned = wanted and wanted[element] ~= 0 and wanted[element] or nil
+        row[element] = (draft[m.name] and draft[m.name][element]) or planned or base[element] or 0
       end
       v.sets = { [P.set] = row }
     end
@@ -56,12 +57,16 @@ function P.Model()
   for i, v in ipairs(list) do
     local row = { name = v.name, subgroup = v.subgroup, addon = v.addon, me = v.name == Comm.me }
     if v.sets then
+      -- Pas encore appliqué : la consigne demande un totem que le chaman n'a pas encore posé.
       local actual = Comm.roster[i].sets and Comm.roster[i].sets[set]
-      local diff = (actual and not dirty and consigne and consigne.data[v.name]) and Coverage.Differs(actual, consigne.data[v.name]) or {}
+      local diff = (actual and consigne and consigne.data[v.name]) and Coverage.Differs(actual, consigne.data[v.name]) or {}
       row.cells = {}
       for _, element in ipairs(Data.ELEMENTS) do
-        row.cells[element] = { id = v.sets[set][element], dup = (dup[v.name] and dup[v.name][element]) or false,
-          differs = diff[element] or false }
+        local id = v.sets[set][element]
+        local edited = draft[v.name] and draft[v.name][element] ~= nil
+        local pending = (diff[element] and not edited and actual ~= nil) or false
+        row.cells[element] = { id = id, dup = (dup[v.name] and dup[v.name][element]) or false,
+          differs = pending, pending = pending, actual = actual and actual[element] or nil }
       end
     end
     rows[#rows + 1] = row
@@ -312,6 +317,15 @@ local function newRow(index)
     cell.label:SetWordWrap(false)
     cell.x = NAME_W + (i - 0.5) * CELL_W
     cell.icon:SetScript("OnClick", function(self) openFlyout(row.who, element, self, i > 2) end)
+    -- Totem encore posé (consigne pas encore appliquée), en petit dans le coin.
+    cell.badge = Themes.NewIcon(cell.icon)
+    cell.badge:SetSize(18, 18)
+    cell.badge:SetPoint("CENTER", cell.icon, "BOTTOMRIGHT", -2, 2)
+    cell.badge:SetFrameLevel(cell.icon:GetFrameLevel() + 3)
+    cell.badge:EnableMouse(false)
+    cell.badge.state = "pending"
+    Themes.StyleIcon(cell.badge, element, 18)
+    cell.badge:Hide()
     row.cells[element] = cell
   end
   P.rows[index] = row
@@ -374,9 +388,20 @@ function P.Render()
       if info then
         cell.icon:ClearAllPoints()
         cell.icon:SetPoint("TOP", row.frame, "TOPLEFT", cell.x, iconY)
-        cell.icon.state = (info.dup and "dup") or (info.differs and "diff") or nil
+        cell.icon.state = (info.dup and "dup") or (info.pending and "pending") or nil
         Themes.StyleIcon(cell.icon, element, ICON)
         ns.UI.SetIconSpell(cell.icon, info.id)
+        -- Petit badge : le totem encore posé, tant que la consigne n'est pas appliquée.
+        local showBadge = info.pending and info.actual and info.actual ~= 0
+        cell.badge:SetShown(showBadge and true or false)
+        if showBadge then
+          ns.UI.SetIconSpell(cell.badge, info.actual)
+          cell.icon.tip, cell.icon.tipColor = L("CURRENT_TOTEM", Data.Name(info.actual) or "?"), "warn"
+        elseif info.pending then
+          cell.icon.tip, cell.icon.tipColor = L("CURRENT_TOTEM", L("EMPTY")), "warn"
+        else
+          cell.icon.tip = nil
+        end
         cell.label:SetText(info.id ~= 0 and shortName(info.id) or (data.addon and L("EMPTY") or "+"))
         Themes.Font(cell.label)
         if info.dup then cell.label:SetTextColor(0.88, 0.35, 0.31, 1) else Themes.Text(cell.label, true) end
@@ -443,23 +468,26 @@ function P.Render()
   P.warn:ClearAllPoints()
   P.warn:SetPoint("TOPLEFT", holder, "TOPLEFT", LEFT, y)
   P.warn:SetWidth(WIDTH - 2 * LEFT)
-  local hasDiff = false
+  -- Qui n'a pas encore appliqué la consigne, et pour quels éléments.
+  local waiting = {}
   for _, r in ipairs(model.rows) do
-    for _, cell in pairs(r.cells or {}) do
-      if cell.differs then hasDiff = true end
+    local els = {}
+    for _, element in ipairs(Data.DISPLAY) do
+      if r.cells and r.cells[element].pending then els[#els + 1] = L("EL_" .. element):lower() end
     end
+    if #els > 0 then waiting[#waiting + 1] = r.name .. " (" .. table.concat(els, ", ") .. ")" end
   end
   Themes.Font(P.warn)
   Themes.Font(P.empty)
-  if P.sentAt and not model.dirty and model.duplicates == 0 then
-    P.warn:SetText(L("SENT"))
-    P.warn:SetTextColor(0.49, 0.81, 0.54, 1)
-  elseif model.duplicates > 0 then
+  if model.duplicates > 0 then
     P.warn:SetText(L("DUP_WARN"))
     P.warn:SetTextColor(0.88, 0.35, 0.31, 1)
-  elseif hasDiff then
-    P.warn:SetText(L("DIFF_HINT", model.from))
+  elseif #waiting > 0 and not model.dirty then
+    P.warn:SetText(L("PENDING", table.concat(waiting, ", ")))
     P.warn:SetTextColor(0.94, 0.63, 0.13, 1)
+  elseif P.sentAt and not model.dirty then
+    P.warn:SetText(L("SENT"))
+    P.warn:SetTextColor(0.49, 0.81, 0.54, 1)
   else
     P.warn:SetText(L("NO_DUP"))
     P.warn:SetTextColor(0.49, 0.81, 0.54, 1)
