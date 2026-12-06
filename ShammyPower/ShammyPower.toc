@@ -3,7 +3,7 @@
 ## Notes: Shaman totem coordination for WoW Forever: who drops what, duplicates and coverage.
 ## Notes-frFR: Répartition des totems entre chamans pour WoW Forever : qui pose quoi, doublons et couverture.
 ## Author: Sleyvazh
-## Version: 0.2.1
+## Version: 0.2.2
 ## X-Curse-Project-ID: 1849546
 ## OptionalDeps: EllesmereUI, FlareUI
 ## SavedVariables: ShammyPowerDB

@@ -68,6 +68,29 @@ end
 local subcommands = {}
 function ns.Slash(sub, fn) subcommands[sub] = fn end
 
+do
+  local getMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  local good, version = pcall(getMeta or function() end, ADDON, "Version")
+  ns.VERSION = good and version or nil
+end
+
+-- Journal de bord (ShammyPowerCharDB.journal, 80 lignes) : ce qui part et ce qui arrive, pour comprendre un bug
+-- à partir du fichier de sauvegarde.
+function ns.Log(fmt, ...)
+  if not ns.chardb then return end
+  local j = type(ns.chardb.journal) == "table" and ns.chardb.journal or {}
+  ns.chardb.journal = j
+  local good, text = pcall(string.format, fmt, ...)
+  local stamp = date and date("%H:%M:%S") or tostring(time())
+  j[#j + 1] = stamp .. " " .. (good and text or fmt)
+  while #j > 80 do table.remove(j, 1) end
+end
+
+function ns.RowText(r)
+  if type(r) ~= "table" then return "-" end
+  return ("%d,%d,%d,%d"):format(r.fire or 0, r.earth or 0, r.water or 0, r.air or 0)
+end
+
 SLASH_SHAMMY1 = "/shammy"
 SlashCmdList.SHAMMY = function(msg)
   local sub, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")

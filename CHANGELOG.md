@@ -1,3 +1,10 @@
+## 0.2.2
+
+- New `/shammy etat` command: prints in chat what Shammy Power sees (your totem sets, the shamans of the group and their sets, the assignments received).
+- Shammy Power now keeps a short log (the last 80 lines) of what it sends and receives, in its per-character saved file, to help track down bugs.
+
+Nouvelle commande `/shammy etat` (ce que l'addon voit), et un court journal de ce qui part et arrive, pour aider à trouver les bugs.
+
 ## 0.2.1
 
 - Fixed: "Send" whispered shamans without the addon by their first name only ("No player named Blue"). On WoW Forever every character has a first and a last name; Shammy Power now uses the full name everywhere (group list, assignments, whispers), and still recognises messages signed with the first name alone when only one member has it.

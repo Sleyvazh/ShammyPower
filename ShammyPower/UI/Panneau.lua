@@ -181,8 +181,20 @@ local function hasTotem(row)
   return false
 end
 
+-- Ce que le panneau montre pour l'onglet en cours (journal de bord).
+local function logPanel(tag)
+  local parts = {}
+  for _, row in ipairs(P.Model().rows) do
+    local c = row.cells
+    parts[#parts + 1] = row.name .. "=" .. (c and ("%d,%d,%d,%d"):format(c.fire.id or 0, c.earth.id or 0,
+      c.water.id or 0, c.air.id or 0) or "-")
+  end
+  ns.Log("panneau %s %s : %s", tag, P.set, table.concat(parts, " ; "))
+end
+
 function P.Send()
   if not Comm.CanSend("player") then return false end
+  logPanel("avant envoi")
   local data, whisper = {}, {}
   for _, v in ipairs(virtual()) do
     if v.sets and (v.addon or hasTotem(v.sets[P.set])) then data[v.name] = v.sets[P.set] end
@@ -194,6 +206,7 @@ function P.Send()
   draft = {}
   P.sentAt = true
   P.Render()
+  logPanel("apres envoi")
   return true
 end
 

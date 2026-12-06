@@ -151,6 +151,10 @@ function Comm.SendConsigne(set, data)
   end
   local seq = math.max(time() * 100, highest) + 1
   local consigne = { seq = seq, from = me, set = set, data = copy }
+  local parts = {}
+  for name, r in pairs(copy) do parts[#parts + 1] = name .. "=" .. ns.RowText(r) end
+  table.sort(parts)
+  ns.Log("envoi %s : %s", set, table.concat(parts, " ; "))
   accept(consigne)
   sendLines(consigne)
   return true
@@ -198,6 +202,7 @@ local function onSets(sender, parts)
   for id in (parts[6] or ""):gmatch("%d+") do ids[#ids + 1] = tonumber(id) end
   local known, knownIds = describe(ids)
   peers[sender] = { sets = { elements = a, ancetres = b, esprits = c }, known = known, knownIds = knownIds }
+  ns.Log("S de %s : %s | %s | %s", sender, parts[3], parts[4], parts[5])
   Comm.Rebuild()
 end
 
@@ -224,13 +229,19 @@ local function onConsigne(sender, parts)
   buffer.data[name] = r
   if buffer.got == n then
     buffers[id] = nil
+    local got = {}
+    for who, row in pairs(buffer.data) do got[#got + 1] = who .. "=" .. ns.RowText(row) end
+    table.sort(got)
+    ns.Log("consigne %s de %s : %s", set, sender, table.concat(got, " ; "))
     accept({ seq = seq, from = sender, set = set, data = buffer.data })
   end
 end
 
 ns.On("CHAT_MSG_ADDON", function(prefix, text, _, sender)
   if prefix ~= PREFIX or type(text) ~= "string" then return end
+  local raw = sender
   sender = resolve(sender)
+  if raw ~= sender then ns.Log("expediteur %s -> %s", tostring(raw), tostring(sender)) end
   if not sender or sender == me then return end
   local parts = split(text)
   if parts[1] ~= WIRE then return end
@@ -348,4 +359,24 @@ Sets.OnChange(function()
   if not me then return end
   Comm.Rebuild()
   scheduleSets()
+end)
+
+-- /shammy etat : ce que l'addon voit (mes ensembles, les chamans du groupe, les consignes).
+ns.Slash("etat", function()
+  ns.Print(("v%s · moi : %s"):format(ns.VERSION or "?", tostring(me)))
+  local mine = Sets.Read()
+  for _, set in ipairs(ns.Data.SETS) do ns.Print(("  mes %s : %s"):format(set, ns.RowText(mine[set]))) end
+  for _, m in ipairs(Comm.roster) do
+    local line = {}
+    for _, set in ipairs(ns.Data.SETS) do
+      line[#line + 1] = set .. " " .. (m.sets and ns.RowText(m.sets[set]) or "?")
+    end
+    ns.Print(("  %s%s : %s"):format(m.name, m.addon and "" or " (sans addon)", table.concat(line, " · ")))
+  end
+  for set, c in pairs(Comm.consignes) do
+    local got = {}
+    for who, row in pairs(c.data) do got[#got + 1] = who .. "=" .. ns.RowText(row) end
+    table.sort(got)
+    ns.Print(("  consigne %s de %s : %s"):format(set, tostring(c.from), table.concat(got, " ; ")))
+  end
 end)
