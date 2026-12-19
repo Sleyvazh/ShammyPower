@@ -1,13 +1,16 @@
 local ADDON, ns = ...
 
 -- Écrit la consigne dans les ensembles de totems du jeu.
--- Méthode vérifiée en jeu (sonde, build 71139) : un bouton sécurisé « multispell » cliqué hors combat.
--- Un clic écrit un emplacement ; le bouton se réarme aussitôt sur le suivant.
+-- Méthode vérifiée en jeu (sonde, build 71139) : un bouton sécurisé « multispell » cliqué hors combat écrit
+-- un emplacement. Un seul clic du joueur suffit pour tout l'ensemble : le bouton Appliquer lance une macro
+-- cachée qui clique quatre boutons « multispell » invisibles (ShPwA1…4), un par emplacement à écrire.
 local Apply = { set = "elements" }
 ns.Apply = Apply
 local Data, Sets, Comm, Coverage = ns.Data, ns.Sets, ns.Comm, ns.Coverage
 
-local done = {} -- éléments tout juste écrits, en attendant que le jeu confirme
+-- Raccourci clavier (Bindings.xml) : Options › Raccourcis › Addons › Shammy Power.
+BINDING_HEADER_SHAMMYPOWER = "Shammy Power"
+_G["BINDING_NAME_CLICK ShammyPowerApplyButton:LeftButton"] = ns.L("BIND_APPLY")
 
 local function myRow(set)
   local consigne = Comm.consignes[set]
@@ -60,29 +63,40 @@ function Apply.Status(set)
   return "a_appliquer"
 end
 
+-- Arme les boutons cachés sur ce qu'il reste à écrire, et la macro du bouton Appliquer.
+-- Chaque /click est écrit deux fois (appui et relâchement) : le jeu n'en exécute qu'un, selon l'option
+-- « agir à l'appui de la touche ».
 local function arm()
   local button = Apply.button
   if not button then return end
-  local nextOne
-  for _, p in ipairs(pending(Apply.set)) do
-    if not done[p.element] then
-      nextOne = p
-      break
+  local list, lines = pending(Apply.set), {}
+  for i, slotButton in ipairs(Apply.slots) do
+    local p = list[i]
+    if p then
+      slotButton.element = p.element
+      slotButton:SetAttribute("type", "multispell")
+      slotButton:SetAttribute("action", p.slot)
+      slotButton:SetAttribute("spell", p.spell)
+      local name = slotButton:GetName()
+      lines[#lines + 1] = "/click " .. name .. " LeftButton 1"
+      lines[#lines + 1] = "/click " .. name
+    else
+      slotButton.element = nil
+      slotButton:SetAttribute("type", nil)
     end
   end
-  if nextOne then
-    button.element = nextOne.element
-    button:SetAttribute("type", "multispell")
-    button:SetAttribute("action", nextOne.slot)
-    button:SetAttribute("spell", nextOne.spell)
+  if #lines > 0 then
+    button:SetAttribute("type", "macro")
+    button:SetAttribute("macrotext", table.concat(lines, "\n"))
   else
-    button.element = nil
     button:SetAttribute("type", nil)
+    button:SetAttribute("macrotext", nil)
   end
 end
 
 function Apply.Prepare(set)
   if set then Apply.set = set end
+  if Apply.clicking then return end
   ns.OutOfCombat("apply", arm)
 end
 
@@ -97,40 +111,46 @@ if ns.isShaman then
   button:Hide()
   Apply.button = button
 
-  -- L'élément visé est noté avant le clic : le jeu peut réarmer le bouton pendant le clic.
-  button:SetScript("PreClick", function(self)
-    self.clicked = self.element
-    self.clickedSlot = self:GetAttribute("action")
-    ns.Log("appliquer %s : emplacement %s, sort %s, type %s", tostring(self.element), tostring(self.clickedSlot),
-      tostring(self:GetAttribute("spell")), tostring(self:GetAttribute("type")))
-  end)
-  button:SetScript("PostClick", function(self)
-    if InCombatLockdown() then return end
-    if self.clicked then done[self.clicked] = true end
-    local slot = self.clickedSlot
-    self.clicked, self.clickedSlot = nil, nil
-    arm()
+  -- Les quatre boutons cachés qui écrivent chacun un emplacement.
+  Apply.slots = {}
+  for i = 1, 4 do
+    local slotButton = CreateFrame("Button", "ShPwA" .. i, UIParent, "SecureActionButtonTemplate")
+    slotButton:RegisterForClicks("AnyUp", "AnyDown")
+    slotButton:Hide()
+    slotButton:SetScript("PreClick", function(self)
+      ns.Log("appliquer %s : emplacement %s, sort %s", tostring(self.element), tostring(self:GetAttribute("action")),
+        tostring(self:GetAttribute("spell")))
+    end)
+    Apply.slots[i] = slotButton
+  end
+
+  -- Pendant le clic (et une seconde après), on ne touche plus aux boutons : la macro est en train de les cliquer.
+  button:SetScript("PreClick", function() Apply.clicking = true end)
+  button:SetScript("PostClick", function()
+    if InCombatLockdown() then
+      Apply.clicking = nil
+      return
+    end
+    -- Ce que le jeu a vraiment écrit (journal de bord), puis on réarme sur ce qui resterait.
     C_Timer.After(1, function()
-      -- Ce que le jeu a vraiment écrit (journal de bord).
-      if slot and GetActionInfo then
-        local good, kind, spell = pcall(GetActionInfo, slot)
-        ns.Log("apres clic : emplacement %s = %s %s", tostring(slot), tostring(good and kind), tostring(good and spell))
-      end
-      done = {}
+      local got = {}
+      for _, element in ipairs(Data.ELEMENTS) do got[#got + 1] = tostring(Sets.Read()[Apply.set][element]) end
+      ns.Log("apres clic : %s = %s", Apply.set, table.concat(got, ","))
+      Apply.clicking = nil
       Apply.Prepare()
     end)
   end)
 
-  local function refresh()
-    done = {}
-    Apply.Prepare()
-  end
+  local function refresh() Apply.Prepare() end
   Sets.OnChange(refresh)
   Comm.OnUpdate(refresh)
   -- Juste avant le verrouillage de combat : on désarme, pour qu'un clic en combat n'écrive rien.
   ns.On("PLAYER_REGEN_DISABLED", function()
-    button.element = nil
     button:SetAttribute("type", nil)
+    for _, slotButton in ipairs(Apply.slots) do
+      slotButton.element = nil
+      slotButton:SetAttribute("type", nil)
+    end
   end)
   ns.On("PLAYER_REGEN_ENABLED", refresh)
 end

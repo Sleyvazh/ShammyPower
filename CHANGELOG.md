@@ -1,3 +1,10 @@
+## 0.2.4
+
+- "Apply" now writes the whole set in one click (it used to take one click per totem). The game still needs a click from you: the button runs a small hidden macro that fills the four slots.
+- New key binding: Key Bindings › AddOns › Shammy Power › "Apply the assignment".
+
+« Appliquer » remplit tout l'ensemble en un seul clic, et une touche de raccourci est disponible (Raccourcis › Addons › Shammy Power).
+
 ## 0.2.3
 
 - After "Send to shamans", the panel keeps showing the assignment instead of jumping back to the totems currently set. A totem not applied yet has an orange frame and a small badge with the totem still set (tooltip: "Still set: …"), and the line under the panel lists who has not applied yet.

@@ -96,7 +96,7 @@ end)
 -- Journal : les clics sur Appliquer sont notés, pour savoir si le jeu écrit vraiment.
 test("apply_click_is_logged", function()
   local ns = stub.load()
-  local b = ns.Apply.button
+  local b = ns.Apply.slots[1]
   b.element = "earth"
   b:SetAttribute("action", 134)
   b:SetAttribute("spell", 5730)
